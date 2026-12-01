@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.34"
+VERSION="0.9.35"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.35** - Restore VOD rating, genres and director on Jellyfin 12.x: 12.4 skips TMDB for channel videos (they always carry an `ExtraType`), so the VOD provider now fills `CommunityRating`, genres and director from Xtream `get_vod_info`. Also make the channel cache key stable: it used the config object's identity hash, which changed on every restart and config save, so Jellyfin rebuilt every folder from scratch after each restart.
 - **v0.9.34** - Restricted Live TV categories: channels in the categories listed on the Live TV config page (default `FOR Adults`) get the tag `xtream-restricted`. Block that tag per user in Users → Parental Control to hide those channels. All other categories stay unrestricted.
 - **v0.9.33** - Fix VOD playback still failing on Jellyfin 12.x for items imported by older plugin versions: VOD and Series episode channel items now report a fixed `DateModified`, which makes Jellyfin force-update existing items and rewrite their stale saved media sources (old GUID `Id`).
 - **v0.9.32** - Fix VOD/Series playback on Jellyfin 12.x (400 "Error processing request"): channel media sources no longer set a GUID `Id`, which newer Jellyfin filters out when it matches no library item. Live TV keeps its generated `Id`. Bumping the version also forces a channel refresh so previously saved sources are rewritten.

@@ -19,9 +19,11 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data.Enums;
 using Jellyfin.Xtream.Client;
 using Jellyfin.Xtream.Client.Models;
 using Jellyfin.Xtream.Service;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
@@ -37,7 +39,8 @@ namespace Jellyfin.Xtream.Providers;
 /// <param name="logger">Instance of the <see cref="ILogger"/> interface.</param>
 /// <param name="providerManager">Instance of the <see cref="IProviderManager"/> interface.</param>
 /// <param name="xtreamClient">Instance of the <see cref="IXtreamClient"/> interface.</param>
-public class XtreamVodProvider(ILogger<VodChannel> logger, IProviderManager providerManager, IXtreamClient xtreamClient) : ICustomMetadataProvider<Movie>, IPreRefreshProvider
+/// <param name="libraryManager">Instance of the <see cref="ILibraryManager"/> interface.</param>
+public class XtreamVodProvider(ILogger<VodChannel> logger, IProviderManager providerManager, IXtreamClient xtreamClient, ILibraryManager libraryManager) : ICustomMetadataProvider<Movie>, IPreRefreshProvider
 {
     /// <summary>
     /// The name of the provider.
@@ -106,9 +109,25 @@ public class XtreamVodProvider(ILogger<VodChannel> logger, IProviderManager prov
             item.RunTimeTicks ??= i.DurationSecs * TimeSpan.TicksPerSecond;
             item.TotalBitrate ??= i.Bitrate;
 
-            if (i.Genre is string genres)
+            // Jellyfin 12.x skips remote providers (TMDB) for channel videos because they always carry an
+            // ExtraType, so the plugin has to supply rating, genres and director from get_vod_info itself.
+            if (item.CommunityRating is null && i.Rating is decimal rating && rating > 0)
             {
-                item.Genres ??= genres.Split(',').Select(genre => genre.Trim()).ToArray();
+                item.CommunityRating = (float)rating;
+            }
+
+            // Genres defaults to an empty array (never null), so check the length instead of using ??=.
+            if (item.Genres.Length == 0 && !string.IsNullOrWhiteSpace(i.Genre))
+            {
+                item.Genres = SplitList(i.Genre);
+            }
+
+            if (!string.IsNullOrWhiteSpace(i.Director) && libraryManager.GetPeople(item).Count == 0)
+            {
+                List<PersonInfo> people = SplitList(i.Director)
+                    .Select(name => new PersonInfo { Name = name, Type = PersonKind.Director })
+                    .ToList();
+                await libraryManager.UpdatePeopleAsync(item, people, cancellationToken).ConfigureAwait(false);
             }
 
             if (!item.HasProviderId(MetadataProvider.Tmdb))
@@ -150,4 +169,9 @@ public class XtreamVodProvider(ILogger<VodChannel> logger, IProviderManager prov
 
         return ItemUpdateType.MetadataImport;
     }
+
+    private static string[] SplitList(string value) =>
+        value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 }

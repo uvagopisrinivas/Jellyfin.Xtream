@@ -17,6 +17,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Jellyfin.Xtream.Client;
 using Jellyfin.Xtream.Configuration;
 using Jellyfin.Xtream.Service;
@@ -35,6 +37,7 @@ namespace Jellyfin.Xtream;
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     private static Plugin? _instance;
+    private (PluginConfiguration Config, string Hash)? _configHash;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Plugin"/> class.
@@ -79,8 +82,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         get
         {
             long timeBucket = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 43200; // 12-hour buckets
-            return "v2_" + Assembly.GetCallingAssembly().GetName().Version?.ToString()
-                + Configuration.GetHashCode()
+            return "v3_" + typeof(Plugin).Assembly.GetName().Version?.ToString()
+                + "_" + GetConfigurationHash()
                 + "_" + timeBucket;
         }
     }
@@ -155,5 +158,34 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         TaskService.CancelIfRunningAndQueue(
             "Jellyfin.LiveTv",
             "Jellyfin.LiveTv.Channels.RefreshChannelsScheduledTask");
+    }
+
+    /// <summary>
+    /// Hash of the configuration contents. Unlike <see cref="object.GetHashCode"/> (an identity hash that
+    /// changes on every restart and config save), this only changes when a setting actually changes, so
+    /// Jellyfin keeps its channel cache across restarts.
+    /// </summary>
+    private string GetConfigurationHash()
+    {
+        PluginConfiguration config = Configuration;
+        (PluginConfiguration Config, string Hash)? cached = _configHash;
+        if (cached is { } entry && ReferenceEquals(entry.Config, config))
+        {
+            return entry.Hash;
+        }
+
+        string hash;
+        try
+        {
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(config);
+            hash = Convert.ToHexString(SHA256.HashData(json), 0, 6);
+        }
+        catch (NotSupportedException)
+        {
+            hash = "0";
+        }
+
+        _configHash = (config, hash);
+        return hash;
     }
 }
