@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.35.0",
+        "changelog": "Restore VOD rating, genres and director on Jellyfin 12.x (filled from Xtream get_vod_info, since 12.4 skips TMDB for channel videos). Stable channel cache key so restarts no longer rebuild every folder.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.35/Jellyfin.Xtream-v0.9.35.zip",
+        "checksum": "c936721c5cf4a7704849dbe71bcde5ca",
+        "timestamp": "2026-12-01T21:53:44Z"
+      },
+      {
         "version": "0.9.34.0",
         "changelog": "Restricted Live TV categories: channels in configured categories (default FOR Adults) get the tag xtream-restricted. Block that tag per user in Users > Parental Control.",
         "targetAbi": "10.11.0.0",
