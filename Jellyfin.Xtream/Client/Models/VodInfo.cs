@@ -36,6 +36,7 @@ public class VodInfo
     [JsonProperty("rating")]
     public decimal? Rating { get; set; }
 
+    [JsonConverter(typeof(LenientDateConverter))]
     [JsonProperty("releasedate")]
     public DateTime? ReleaseDate { get; set; }
 

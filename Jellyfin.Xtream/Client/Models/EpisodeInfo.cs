@@ -27,6 +27,7 @@ public class EpisodeInfo
     [JsonProperty("plot")]
     public string? Plot { get; set; }
 
+    [JsonConverter(typeof(LenientDateConverter))]
     [JsonProperty("releasedate")]
     public DateTime? ReleaseDate { get; set; }
 
