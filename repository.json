@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.36.0",
+        "changelog": "Fix VOD metadata (rating, genres, director, duration, codecs) failing for providers that send releasedate as dd-MM-yyyy. Release and air dates now accept common formats and never fail the whole response.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.36/Jellyfin.Xtream-v0.9.36.zip",
+        "checksum": "feb6528be9e5815ae268dd7267a1b229",
+        "timestamp": "2026-12-01T22:16:03Z"
+      },
+      {
         "version": "0.9.35.0",
         "changelog": "Restore VOD rating, genres and director on Jellyfin 12.x (filled from Xtream get_vod_info, since 12.4 skips TMDB for channel videos). Stable channel cache key so restarts no longer rebuild every folder.",
         "targetAbi": "10.11.0.0",
