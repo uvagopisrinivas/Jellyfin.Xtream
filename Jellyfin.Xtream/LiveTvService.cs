@@ -24,6 +24,7 @@ using Jellyfin.Xtream.Client;
 using Jellyfin.Xtream.Client.Models;
 using Jellyfin.Xtream.Configuration;
 using Jellyfin.Xtream.Service;
+using MediaBrowser.Common.Net;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
@@ -126,6 +127,51 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
         }
 
         return items;
+    }
+
+    /// <summary>
+    /// Loads a free channel's playlist and, when it lists several renditions, returns the best one up to
+    /// 1080p. Returns null (use the original URL) on any failure or when there is nothing to pick.
+    /// </summary>
+    private async Task<Uri?> PickFreeVariantAsync(FreeChannel channel, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(channel.Url, UriKind.Absolute, out Uri? url)
+            || !url.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        try
+        {
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(4));
+            using HttpRequestMessage request = new(HttpMethod.Get, url);
+            foreach (KeyValuePair<string, string> header in headers)
+            {
+                request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            using HttpResponseMessage response = await httpClientFactory.CreateClient(NamedClient.Default)
+                .SendAsync(request, timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            string playlist = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+            Uri? variant = HlsVariantSelector.PickVariant(playlist, response.RequestMessage?.RequestUri ?? url);
+            if (variant is not null)
+            {
+                logger.LogInformation("Free channel {Name}: using one rendition instead of the full playlist for a faster start", channel.Name);
+            }
+
+            return variant;
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogDebug(ex, "Could not load playlist for free channel {Name}; using its URL as is", channel.Name);
+            return null;
+        }
     }
 
     private static MediaSourceInfo CreateFreeMediaSource(FreeChannel channel)
@@ -336,9 +382,19 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
                 ?? throw new ArgumentException("Free channel is no longer in the configured playlists.");
             MediaSourceInfo freeSource = CreateFreeMediaSource(free);
             ILiveStream? existing = currentLiveStreams.Find(s => s.TunerHostId == DirectUrlLiveSource.TunerHost && s.MediaSource.Id == freeSource.Id);
-            existing ??= new DirectUrlLiveSource(freeSource);
+            if (existing is null)
+            {
+                Uri? variant = await PickFreeVariantAsync(free, freeSource.RequiredHttpHeaders, cancellationToken).ConfigureAwait(false);
+                if (variant is not null)
+                {
+                    freeSource.Path = variant.ToString();
+                }
+
+                existing = new DirectUrlLiveSource(freeSource);
+            }
+
             existing.ConsumerCount++;
-            logger.LogInformation("Opening free channel {Name} from {Url}", free.Name, free.Url);
+            logger.LogInformation("Opening free channel {Name} from {Url}", free.Name, existing.MediaSource.Path);
             return existing;
         }
 
