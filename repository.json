@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.37.0",
+        "changelog": "Live TV auto-reconnect: when the provider ends a live connection, the restream reconnects immediately into the same buffer with packet-aligned splicing, one provider connection at a time. Roll back to v0.9.36 if live TV misbehaves.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.37/Jellyfin.Xtream-v0.9.37.zip",
+        "checksum": "2a6332793160338d6ab18e5701b2bce5",
+        "timestamp": "2026-12-06T12:53:26Z"
+      },
+      {
         "version": "0.9.36.0",
         "changelog": "Fix VOD metadata (rating, genres, director, duration, codecs) failing for providers that send releasedate as dd-MM-yyyy. Release and air dates now accept common formats and never fail the whole response.",
         "targetAbi": "10.11.0.0",
