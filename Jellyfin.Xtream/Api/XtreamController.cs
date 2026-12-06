@@ -21,6 +21,7 @@ using System.Threading.Tasks;
 using Jellyfin.Xtream.Api.Models;
 using Jellyfin.Xtream.Client;
 using Jellyfin.Xtream.Client.Models;
+using Jellyfin.Xtream.Service;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -33,7 +34,7 @@ namespace Jellyfin.Xtream.Api;
 [ApiController]
 [Route("[controller]")]
 [Produces(MediaTypeNames.Application.Json)]
-public class XtreamController(IXtreamClient xtreamClient) : ControllerBase
+public class XtreamController(IXtreamClient xtreamClient, FreeChannelService freeChannels) : ControllerBase
 {
     private static CategoryResponse CreateCategoryResponse(Category category) =>
         new()
@@ -104,7 +105,18 @@ public class XtreamController(IXtreamClient xtreamClient) : ControllerBase
     {
         Plugin plugin = Plugin.Instance;
         List<Category> categories = await xtreamClient.GetLiveCategoryAsync(plugin.Creds, cancellationToken).ConfigureAwait(false);
-        return Ok(categories.Select(CreateCategoryResponse));
+        List<CategoryResponse> response = categories.Select(CreateCategoryResponse).ToList();
+        if (FreeChannelService.IsEnabled)
+        {
+            // Free M3U channels are listed first, as their own category.
+            response.Insert(0, new CategoryResponse()
+            {
+                Id = StreamService.FreeChannelCategoryId,
+                Name = FreeChannelService.CategoryName,
+            });
+        }
+
+        return Ok(response);
     }
 
     /// <summary>
@@ -117,6 +129,17 @@ public class XtreamController(IXtreamClient xtreamClient) : ControllerBase
     [HttpGet("LiveCategories/{categoryId}")]
     public async Task<ActionResult<IEnumerable<StreamInfo>>> GetLiveStreams(int categoryId, CancellationToken cancellationToken)
     {
+        if (categoryId == StreamService.FreeChannelCategoryId)
+        {
+            IReadOnlyList<FreeChannel> free = await freeChannels.GetChannelsAsync(cancellationToken).ConfigureAwait(false);
+            return Ok(free.Select((channel, index) => new ItemResponse()
+            {
+                Id = channel.Id,
+                Name = channel.Name,
+                Number = 9001 + index,
+            }));
+        }
+
         Plugin plugin = Plugin.Instance;
 
         // Fetch both the category-filtered list and the global list.

@@ -27,6 +27,7 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
 using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.MediaInfo;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
@@ -43,8 +44,11 @@ namespace Jellyfin.Xtream;
 /// <param name="logger">Instance of the <see cref="ILogger"/> interface.</param>
 /// <param name="memoryCache">Instance of the <see cref="IMemoryCache"/> interface.</param>
 /// <param name="xtreamClient">Instance of the <see cref="IXtreamClient"/> interface.</param>
-public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory httpClientFactory, ILogger<LiveTvService> logger, IMemoryCache memoryCache, IXtreamClient xtreamClient) : ILiveTvService, ISupportsDirectStreamProvider
+/// <param name="freeChannels">Instance of the <see cref="FreeChannelService"/> class.</param>
+public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory httpClientFactory, ILogger<LiveTvService> logger, IMemoryCache memoryCache, IXtreamClient xtreamClient, FreeChannelService freeChannels) : ILiveTvService, ISupportsDirectStreamProvider
 {
+    private const string DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+
     /// <inheritdoc />
     public string Name => "Xtream Live";
 
@@ -87,7 +91,75 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
             }
         }
 
+        items.AddRange(await GetFreeChannelInfosAsync(cancellationToken).ConfigureAwait(false));
         return items;
+    }
+
+    /// <summary>
+    /// Gets the free M3U channels selected on the Live TV configuration page.
+    /// A failure here never affects the provider's channels.
+    /// </summary>
+    private async Task<List<ChannelInfo>> GetFreeChannelInfosAsync(CancellationToken cancellationToken)
+    {
+        List<ChannelInfo> items = [];
+        if (!FreeChannelService.IsEnabled
+            || !Plugin.Instance.Configuration.LiveTv.TryGetValue(StreamService.FreeChannelCategoryId, out HashSet<int>? selected))
+        {
+            return items;
+        }
+
+        try
+        {
+            IReadOnlyList<FreeChannel> channels = await freeChannels.GetChannelsAsync(cancellationToken).ConfigureAwait(false);
+            for (int i = 0; i < channels.Count; i++)
+            {
+                FreeChannel channel = channels[i];
+                if (selected.Count > 0 && !selected.Contains(channel.Id))
+                {
+                    continue;
+                }
+
+                items.Add(new ChannelInfo()
+                {
+                    Id = StreamService.ToGuid(StreamService.FreeChannelPrefix, channel.Id, 0, 0).ToString(),
+                    Number = (9001 + i).ToString(CultureInfo.InvariantCulture),
+                    ImageUrl = channel.LogoUrl,
+                    Name = channel.Name,
+                    Tags = ["free-channel"],
+                });
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Failed to load free channels");
+        }
+
+        return items;
+    }
+
+    private static MediaSourceInfo CreateFreeMediaSource(FreeChannel channel)
+    {
+        Dictionary<string, string> headers = new(channel.Headers, StringComparer.OrdinalIgnoreCase);
+        headers.TryAdd("User-Agent", DefaultUserAgent);
+
+        return new MediaSourceInfo()
+        {
+            Id = StreamService.ToGuid(StreamService.FreeChannelPrefix, channel.Id, 1, 0).ToString(),
+            Name = channel.Name,
+            Path = channel.Url,
+            Protocol = MediaProtocol.Http,
+            IsRemote = true,
+            IsInfiniteStream = true,
+            RequiresOpening = true,
+            RequiresClosing = true,
+
+            // A playlist URL cannot be handed to the client directly; FFmpeg remuxes or transcodes it.
+            SupportsDirectPlay = false,
+            SupportsDirectStream = true,
+            SupportsTranscoding = true,
+            SupportsProbing = true,
+            RequiredHttpHeaders = headers,
+        };
     }
 
     /// <summary>
@@ -204,6 +276,12 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
     {
         Guid guid = Guid.Parse(channelId);
         StreamService.FromGuid(guid, out int prefix, out int streamId, out int _, out int _);
+        if (prefix == StreamService.FreeChannelPrefix)
+        {
+            // Free playlists have no guide data.
+            return [];
+        }
+
         if (prefix != StreamService.LiveTvPrefix)
         {
             throw new ArgumentException("Unsupported channel");
@@ -261,6 +339,18 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
     {
         Guid guid = Guid.Parse(channelId);
         StreamService.FromGuid(guid, out int prefix, out int channel, out int _, out int _);
+        if (prefix == StreamService.FreeChannelPrefix)
+        {
+            FreeChannel free = await freeChannels.FindAsync(channel, cancellationToken).ConfigureAwait(false)
+                ?? throw new ArgumentException("Free channel is no longer in the configured playlists.");
+            MediaSourceInfo freeSource = CreateFreeMediaSource(free);
+            ILiveStream? existing = currentLiveStreams.Find(s => s.TunerHostId == DirectUrlLiveSource.TunerHost && s.MediaSource.Id == freeSource.Id);
+            existing ??= new DirectUrlLiveSource(freeSource);
+            existing.ConsumerCount++;
+            logger.LogInformation("Opening free channel {Name} from {Url}", free.Name, free.Url);
+            return existing;
+        }
+
         if (prefix != StreamService.LiveTvPrefix)
         {
             throw new ArgumentException("Unsupported channel");

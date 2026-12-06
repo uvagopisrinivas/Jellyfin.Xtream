@@ -107,5 +107,25 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the tag added to channels in restricted Live TV categories.
     /// </summary>
     public string RestrictedTag { get; set; } = "xtream-restricted";
+
+    /// <summary>
+    /// Gets or sets the M3U playlist URLs (one per line or comma separated) for free channels.
+    /// Matching channels appear as an extra category on the Live TV page. Empty disables the feature.
+    /// These streams never use the Xtream provider or its connection limit.
+    /// </summary>
+    public string FreeChannelPlaylists { get; set; } =
+        "https://iptv-org.github.io/iptv/categories/sports.m3u\nhttps://iptv-org.github.io/iptv/countries/in.m3u";
+
+    /// <summary>
+    /// Gets or sets the name of the category that lists the free channels.
+    /// </summary>
+    public string FreeChannelCategoryName { get; set; } = "FREE | CRICKET";
+
+    /// <summary>
+    /// Gets or sets the comma separated keywords a free channel name must contain (whole words,
+    /// case-insensitive). Empty lists every channel from the playlists.
+    /// </summary>
+    public string FreeChannelKeywords { get; set; } =
+        "cricket, willow, star sports, sony sports ten, sony ten, ten sports, t sports, ptv sports, dd sports, a sports, sky sports cricket, fox cricket, supersport cricket";
 }
 #pragma warning restore CA2227

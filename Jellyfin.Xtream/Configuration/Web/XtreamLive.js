@@ -12,10 +12,16 @@ export default function (view) {
     const visible = view.querySelector("#Visible");
     const restrictedCategories = view.querySelector("#RestrictedCategories");
     const restrictedTag = view.querySelector("#RestrictedTag");
+    const freePlaylists = view.querySelector("#FreeChannelPlaylists");
+    const freeCategoryName = view.querySelector("#FreeChannelCategoryName");
+    const freeKeywords = view.querySelector("#FreeChannelKeywords");
     getConfig.then((config) => {
       visible.checked = config.IsCatchupVisible;
       restrictedCategories.value = config.RestrictedLiveTvCategories ?? '';
       restrictedTag.value = config.RestrictedTag ?? '';
+      freePlaylists.value = config.FreeChannelPlaylists ?? '';
+      freeCategoryName.value = config.FreeChannelCategoryName ?? '';
+      freeKeywords.value = config.FreeChannelKeywords ?? '';
     });
     const table = view.querySelector('#LiveContent');
     Xtream.populateCategoriesTable(
@@ -31,6 +37,9 @@ export default function (view) {
           config.IsCatchupVisible = visible.checked;
           config.RestrictedLiveTvCategories = restrictedCategories.value;
           config.RestrictedTag = restrictedTag.value;
+          config.FreeChannelPlaylists = freePlaylists.value;
+          config.FreeChannelCategoryName = freeCategoryName.value;
+          config.FreeChannelKeywords = freeKeywords.value;
           config.LiveTv = data;
           ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
             Dashboard.processPluginConfigurationUpdateResult(result);

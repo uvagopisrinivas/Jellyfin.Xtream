@@ -1,5 +1,5 @@
 <div id="XtreamLivePage" data-role="page" class="page type-interior pluginConfigurationPage withTabs"
-  data-require="emby-input,emby-button" data-controller="__plugin/XtreamLive.js">
+  data-require="emby-input,emby-button,emby-textarea" data-controller="__plugin/XtreamLive.js">
   <div data-role="content">
     <div class="content-primary">
       <form id="XtreamLiveForm">
@@ -19,6 +19,22 @@
         </div>
         <div class="inputContainer">
           <input is="emby-input" id="RestrictedTag" name="RestrictedTag" type="text" label="Restriction tag" />
+        </div>
+        <div class="sectionTitleContainer flex align-items-center">
+          <h2 class="sectionTitle">Free channels</h2>
+        </div>
+        <div class="inputContainer">
+          <textarea is="emby-textarea" id="FreeChannelPlaylists" name="FreeChannelPlaylists" rows="3"
+            label="M3U playlist URLs (one per line)"></textarea>
+          <div class="fieldDescription">Free channels from these playlists appear as an extra category in the list below. They stream directly from their own URL and never use your Xtream provider's connection. Leave empty to turn this off. Save, then reopen this page to see changes.</div>
+        </div>
+        <div class="inputContainer">
+          <input is="emby-input" id="FreeChannelCategoryName" name="FreeChannelCategoryName" type="text" label="Category name" />
+        </div>
+        <div class="inputContainer">
+          <input is="emby-input" id="FreeChannelKeywords" name="FreeChannelKeywords" type="text"
+            label="Only channels whose name contains (comma separated, whole words)" />
+          <div class="fieldDescription">Leave empty to list every channel in the playlists.</div>
         </div>
         <div class="sectionTitleContainer flex align-items-center">
           <h2 class="sectionTitle">Channel selection</h2>

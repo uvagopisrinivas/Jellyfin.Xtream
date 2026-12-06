@@ -103,6 +103,16 @@ public partial class StreamService(IXtreamClient xtreamClient)
     public const int EpgPrefix = 0x5d774c3f;
 
     /// <summary>
+    /// The id prefix for free (M3U playlist) Live TV channels.
+    /// </summary>
+    public const int FreeChannelPrefix = 0x5d774c40;
+
+    /// <summary>
+    /// The category id used for free channels in the Live TV selection. Provider category ids are far smaller.
+    /// </summary>
+    public const int FreeChannelCategoryId = 2000000000;
+
+    /// <summary>
     /// Fixed modification date reported on playable channel items. Jellyfin force-updates an existing
     /// channel item (and rewrites its saved media sources) when this is newer than the stored value.
     /// Bump it whenever the media source format changes so stale saved sources get replaced.
