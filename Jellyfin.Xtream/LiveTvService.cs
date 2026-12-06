@@ -181,7 +181,10 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
 
         return new MediaSourceInfo()
         {
-            Id = StreamService.ToGuid(StreamService.FreeChannelPrefix, channel.Id, 1, 0).ToString(),
+            // Jellyfin caches the probe of a live stream forever, keyed by this id. The last number is a
+            // probe cache version: v0.9.43 switched to a single rendition (often a different resolution and
+            // profile than before), and the stale cached probe made browsers fail with bufferAddCodecError.
+            Id = StreamService.ToGuid(StreamService.FreeChannelPrefix, channel.Id, 1, 1).ToString(),
             Name = channel.Name,
             Path = channel.Url,
             Protocol = MediaProtocol.Http,

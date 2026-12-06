@@ -49,7 +49,7 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
 
     /// <summary>
     /// Gets the categories used when none are configured. Only English and Indian-language
-    /// (Hindi, Telugu, Tamil) playlists are used. FREE | CRICKET keeps the id used by v0.9.38,
+    /// (Hindi, Telugu, Tamil) playlists are used. New categories get the next id, so existing ids never move. FREE | CRICKET keeps the id used by v0.9.38,
     /// so channels ticked there stay ticked.
     /// </summary>
     public static IReadOnlyList<FreeChannelCategory> DefaultCategories { get; } =
@@ -80,7 +80,13 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
             Id = FreeChannelCategory.FirstId + 3,
             Name = "FREE | ENGLISH",
             Playlists = $"{Languages}eng.m3u",
-            Keywords = "fx, fxx, amc, mgm, star movies, axn, animal planet, nat geo, national geographic, discovery",
+            Keywords = "fx, fxx, amc, mgm, star movies, axn, animal planet, nat geo, national geographic, discovery, cnn, abc news, cbs news, nbc news, fox news, fox business, fox weather, wnyw, kttv, history, bbc news north america, bbc news south asia, bbc earth us, bbc drama us, bbc food, sky news, bloomberg tv, cnbc uk, cnbc europe, cnbc asia, al jazeera english, dw english, france 24 english, euronews english, newsmax tv, cheddar news, court tv, law & crime, comedy central (united states), e! east, bravo, mtv (united states), mtv live, paramount network, syfy, hallmark movies, top gear, espn (united states) hd, espn 2 hd, cbs sports hq, food network (united states), pbs nature, smithsonian channel, outdoor channel hd, nickelodeon (united states)",
+        },
+        new FreeChannelCategory
+        {
+            Id = FreeChannelCategory.FirstId + 4,
+            Name = "FREE | TAMIL",
+            Playlists = $"{Languages}tam.m3u",
         },
     ];
 
@@ -375,7 +381,9 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
 
     private static List<Regex> ParseKeywords(string? keywords) =>
         SplitList(keywords)
-            .Select(k => new Regex(@"\b" + Regex.Escape(k) + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            // Whole words: no letter or digit right before or after. Unlike \b this also works for
+            // keywords that start or end with punctuation, e.g. "mtv (united states)" or "e! east".
+            .Select(k => new Regex(@"(?<!\w)" + Regex.Escape(k) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             .ToList();
 
     /// <summary>
