@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.44.0",
+        "changelog": "New FREE | TAMIL category. More English free channels (CNN, ABC/CBS/NBC News, Fox News, History, BBC News, Sky News, Bloomberg, ESPN, Comedy Central, MTV and more). Fix free channels failing in the browser (bufferAddCodecError) after v0.9.43.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.44/Jellyfin.Xtream-v0.9.44.zip",
+        "checksum": "d56cb07b72cffe698c906dd3a43b1045",
+        "timestamp": "2026-12-06T22:15:56Z"
+      },
+      {
         "version": "0.9.43.0",
         "changelog": "Faster free channel start: when a free playlist lists several qualities, only the best one up to 1080p is used. Also lets the bitrate setting work for those channels.",
         "targetAbi": "10.11.0.0",
