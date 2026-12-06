@@ -32,12 +32,31 @@ namespace Jellyfin.Xtream.Service;
 /// <summary>
 /// A live stream implementation that can be restreamed.
 /// </summary>
+/// <remarks>
+/// Some providers close live connections after a fixed time (observed: about 2 minutes) even though
+/// the channel is still live. The pump loop reconnects immediately when that happens and keeps writing
+/// into the same buffer, so readers (FFmpeg) only see a short pause instead of a stream that never
+/// resumes. Only whole 188-byte MPEG-TS packets are written, so a packet cut off at a disconnect is
+/// dropped instead of corrupting the spliced stream. The previous connection is always closed before a
+/// new one is opened, so the restream never holds more than one provider connection.
+/// </remarks>
 public class Restream : ILiveStream, IDirectStreamProvider, IDisposable
 {
     /// <summary>
     /// The global constant for the restream tuner host.
     /// </summary>
     public const string TunerHost = "Xtream-Restream";
+
+    private const int TsPacketSize = 188;
+    private const byte TsSyncByte = 0x47;
+    private const int MaxQuickFailures = 8;
+    private const int MaxUnsyncedBytes = 1024 * 1024;
+
+    // A connection that delivered at least this much video was a real stream, however short it lasted.
+    private const long HealthyConnectionBytes = 1024 * 1024;
+
+    private static readonly TimeSpan _openTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan _stallTimeout = TimeSpan.FromSeconds(10);
 
     private static readonly HttpStatusCode[] _redirects = [
         HttpStatusCode.Moved,
@@ -51,9 +70,11 @@ public class Restream : ILiveStream, IDirectStreamProvider, IDisposable
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _tokenSource;
     private readonly string _url;
+    private readonly object _pumpLock = new();
 
-    private Task? _copyTask;
-    private Stream? _inputStream;
+    private Task? _pumpTask;
+    private HttpResponseMessage? _currentResponse;
+    private volatile bool _closed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Restream"/> class.
@@ -99,63 +120,74 @@ public class Restream : ILiveStream, IDirectStreamProvider, IDisposable
     /// <inheritdoc />
     public string UniqueId { get; init; }
 
+    private bool IsPumpRunning
+    {
+        get
+        {
+            lock (_pumpLock)
+            {
+                return _pumpTask is { IsCompleted: false };
+            }
+        }
+    }
+
     /// <inheritdoc />
     public async Task Open(CancellationToken openCancellationToken)
     {
-        if (_inputStream != null)
+        if (_closed)
+        {
+            return;
+        }
+
+        if (IsPumpRunning)
         {
             _logger.LogWarning("Restream for channel {ChannelId} is already open.", MediaSource.Id);
             return;
         }
 
-        string channelId = MediaSource.Id;
-        _logger.LogInformation("Starting restream for channel {ChannelId}.", channelId);
+        _logger.LogInformation("Starting restream for channel {ChannelId}.", MediaSource.Id);
 
-        // Response stream is disposed manually.
-        HttpResponseMessage response = await _httpClientFactory.CreateClient(NamedClient.Default)
-            .GetAsync(_url, HttpCompletionOption.ResponseHeadersRead, openCancellationToken)
-            .ConfigureAwait(true);
-        _logger.LogDebug("Stream for channel {ChannelId} using url {Url}", channelId, _url);
+        // Open the first connection here so a provider error is reported to Jellyfin right away.
+        Stream source = await OpenSourceAsync(openCancellationToken).ConfigureAwait(false);
 
-        // Handle a manual redirect in the case of a HTTPS to HTTP downgrade.
-        if (_redirects.Contains(response.StatusCode))
+        lock (_pumpLock)
         {
-            _logger.LogDebug("Stream for channel {ChannelId} redirected to url {Url}", channelId, response.Headers.Location);
-            response = await _httpClientFactory.CreateClient(NamedClient.Default)
-                .GetAsync(response.Headers.Location, HttpCompletionOption.ResponseHeadersRead, openCancellationToken)
-                .ConfigureAwait(true);
-        }
+            if (_closed || _pumpTask is { IsCompleted: false })
+            {
+                DisposeCurrentSource();
+                return;
+            }
 
-        _inputStream = await response.Content.ReadAsStreamAsync(CancellationToken.None).ConfigureAwait(false);
-        _copyTask = _inputStream.CopyToAsync(_buffer, _tokenSource.Token)
-            .ContinueWith(
-                (Task t) =>
-                {
-                    _logger.LogInformation("Restream for channel {ChannelId} finished with state {Status}", MediaSource.Id, t.Status);
-                    _inputStream.Close();
-                    _inputStream = null;
-                },
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default);
+            CancellationToken token = _tokenSource.Token;
+            _pumpTask = Task.Run(() => PumpLoopAsync(source, token), CancellationToken.None);
+        }
     }
 
     /// <inheritdoc />
     public async Task Close()
     {
-        if (_copyTask == null)
+        _closed = true;
+        await _tokenSource.CancelAsync().ConfigureAwait(false);
+
+        // Unblocks a pending read on the provider connection.
+        DisposeCurrentSource();
+
+        Task? pump;
+        lock (_pumpLock)
         {
-            throw new ArgumentNullException("copyTask");
+            pump = _pumpTask;
         }
 
-        await _tokenSource.CancelAsync().ConfigureAwait(false);
-        await _copyTask.ConfigureAwait(false);
+        if (pump != null)
+        {
+            await pump.ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />
     public Stream GetStream()
     {
-        if (_inputStream == null)
+        if (!_closed && !IsPumpRunning)
         {
             _logger.LogWarning("Restream for channel {ChannelId} was not opened.", MediaSource.Id);
             _ = Open(CancellationToken.None);
@@ -163,6 +195,13 @@ public class Restream : ILiveStream, IDirectStreamProvider, IDisposable
 
         _logger.LogInformation("Opening restream {Count} for channel {ChannelId}.", ConsumerCount, MediaSource.Id);
         return new WrappedBufferReadStream(_buffer);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>
@@ -173,24 +212,236 @@ public class Restream : ILiveStream, IDirectStreamProvider, IDisposable
     {
         if (disposing)
         {
-            _inputStream?.Dispose();
+            _closed = true;
+            _tokenSource.Cancel();
+            DisposeCurrentSource();
             _buffer.Dispose();
             _tokenSource.Dispose();
         }
     }
 
-    /// <inheritdoc />
-    public void Dispose()
+    private static int FindPacketStart(byte[] data, int length)
     {
-        // Implement IDisposable.
-        // Do not make this method virtual.
-        // A derived class should not be able to override this method.
-        Dispose(true);
-        // This object will be cleaned up by the Dispose method.
-        // Therefore, you should call GC.SuppressFinalize to
-        // take this object off the finalization queue
-        // and prevent finalization code for this object
-        // from executing a second time.
-        GC.SuppressFinalize(this);
+        // A packet start is a sync byte that is followed by another sync byte one packet later.
+        for (int i = 0; i + TsPacketSize < length; i++)
+        {
+            if (data[i] == TsSyncByte && data[i + TsPacketSize] == TsSyncByte)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private async Task<Stream> OpenSourceAsync(CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(_openTimeout);
+
+        HttpClient client = _httpClientFactory.CreateClient(NamedClient.Default);
+        HttpResponseMessage response = await client
+            .GetAsync(_url, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+            .ConfigureAwait(false);
+        _logger.LogDebug("Stream for channel {ChannelId} using url {Url}", MediaSource.Id, _url);
+
+        try
+        {
+            // Handle a manual redirect in the case of a HTTPS to HTTP downgrade.
+            if (_redirects.Contains(response.StatusCode))
+            {
+                Uri? location = response.Headers.Location;
+                _logger.LogDebug("Stream for channel {ChannelId} redirected to url {Url}", MediaSource.Id, location);
+                response.Dispose();
+                response = await client
+                    .GetAsync(location, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                    .ConfigureAwait(false);
+            }
+
+            // An error page must never be written into the video buffer.
+            response.EnsureSuccessStatusCode();
+
+            Stream stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            Interlocked.Exchange(ref _currentResponse, response)?.Dispose();
+            return stream;
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Writes into the in-memory ring buffer. This is a plain array copy, so it is kept synchronous.
+    /// </summary>
+    private void WriteToBuffer(byte[] data, int offset, int count) => _buffer.Write(data, offset, count);
+
+    private void DisposeCurrentSource()
+    {
+        Interlocked.Exchange(ref _currentResponse, null)?.Dispose();
+    }
+
+    private async Task PumpLoopAsync(Stream? source, CancellationToken cancellationToken)
+    {
+        string channelId = MediaSource.Id;
+        int connection = 0;
+        int quickFailures = 0;
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            DateTime started = DateTime.UtcNow;
+            long bytes = 0;
+            string reason;
+
+            try
+            {
+                source ??= await OpenSourceAsync(cancellationToken).ConfigureAwait(false);
+                connection++;
+                if (connection > 1)
+                {
+                    _logger.LogInformation("Restream for channel {ChannelId} reconnected (connection {Connection}).", channelId, connection);
+                }
+
+                bytes = await CopyPacketsAsync(source, cancellationToken).ConfigureAwait(false);
+                reason = "closed by provider";
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TimeoutException or OperationCanceledException)
+            {
+                reason = ex.Message;
+            }
+            finally
+            {
+                // Always release the provider connection before opening the next one.
+                DisposeCurrentSource();
+                source = null;
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+
+            TimeSpan lasted = DateTime.UtcNow - started;
+            _logger.LogInformation(
+                "Restream source for channel {ChannelId} ended after {Seconds:F0}s ({Bytes} bytes): {Reason}.",
+                channelId,
+                lasted.TotalSeconds,
+                bytes,
+                reason);
+
+            // Never keep a provider connection open for a stream nobody is watching.
+            if (ConsumerCount <= 0)
+            {
+                _logger.LogInformation("Restream for channel {ChannelId} has no viewers; not reconnecting.", channelId);
+                break;
+            }
+
+            // Only connections that delivered (almost) nothing count as failures; those back off.
+            // Anything that carried video reconnects immediately so playback is not interrupted.
+            quickFailures = bytes < HealthyConnectionBytes ? quickFailures + 1 : 0;
+            if (quickFailures >= MaxQuickFailures)
+            {
+                _logger.LogWarning(
+                    "Restream for channel {ChannelId} failed {Count} times in a row without receiving video; giving up.",
+                    channelId,
+                    quickFailures);
+                break;
+            }
+
+            if (quickFailures > 0)
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(Math.Min(5, quickFailures)), cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
+        }
+
+        _logger.LogInformation("Restream for channel {ChannelId} finished after {Connections} connection(s).", channelId, connection);
+    }
+
+    private async Task<long> CopyPacketsAsync(Stream source, CancellationToken cancellationToken)
+    {
+        byte[] chunk = new byte[(64 * 1024) + TsPacketSize];
+        int carry = 0;
+        bool synced = false;
+        long unsynced = 0;
+        long total = 0;
+
+        while (true)
+        {
+            int read;
+            using (CancellationTokenSource stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                stall.CancelAfter(_stallTimeout);
+                try
+                {
+                    read = await source.ReadAsync(chunk.AsMemory(carry, chunk.Length - carry), stall.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException($"no data for {_stallTimeout.TotalSeconds:F0}s");
+                }
+            }
+
+            if (read == 0)
+            {
+                // A trailing partial packet is dropped on purpose.
+                return total;
+            }
+
+            int available = carry + read;
+            int start = 0;
+
+            if (!synced)
+            {
+                start = FindPacketStart(chunk, available);
+                if (start < 0)
+                {
+                    unsynced += read;
+                    if (unsynced > MaxUnsyncedBytes)
+                    {
+                        // Not MPEG-TS (or unrecognised): pass the data through unchanged, like the original restream.
+                        _logger.LogWarning("Restream for channel {ChannelId} is not MPEG-TS; passing data through unaligned.", MediaSource.Id);
+                        WriteToBuffer(chunk, 0, available);
+                        total += available;
+                        await source.CopyToAsync(_buffer, cancellationToken).ConfigureAwait(false);
+                        return total;
+                    }
+
+                    // Keep the tail in case a packet start spans the next read.
+                    int keep = Math.Min(available, TsPacketSize);
+                    Buffer.BlockCopy(chunk, available - keep, chunk, 0, keep);
+                    carry = keep;
+                    continue;
+                }
+
+                synced = true;
+            }
+
+            int whole = (available - start) / TsPacketSize * TsPacketSize;
+            if (whole > 0)
+            {
+                WriteToBuffer(chunk, start, whole);
+                total += whole;
+            }
+
+            int rest = available - start - whole;
+            if (rest > 0)
+            {
+                Buffer.BlockCopy(chunk, start + whole, chunk, 0, rest);
+            }
+
+            carry = rest;
+        }
     }
 }
