@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.38.0",
+        "changelog": "Free channels: M3U playlists (default iptv-org sports + India) filtered by keyword (default: cricket channels) appear as an extra Live TV category. They stream directly from their own URL and never use the Xtream provider's connection.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.38/Jellyfin.Xtream-v0.9.38.zip",
+        "checksum": "40a3db7503cc4a81d9d7f50c6ba53ae0",
+        "timestamp": "2026-12-06T14:12:53Z"
+      },
+      {
         "version": "0.9.37.0",
         "changelog": "Live TV auto-reconnect: when the provider ends a live connection, the restream reconnects immediately into the same buffer with packet-aligned splicing, one provider connection at a time. Roll back to v0.9.36 if live TV misbehaves.",
         "targetAbi": "10.11.0.0",
