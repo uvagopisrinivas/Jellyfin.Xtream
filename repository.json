@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.43.0",
+        "changelog": "Faster free channel start: when a free playlist lists several qualities, only the best one up to 1080p is used. Also lets the bitrate setting work for those channels.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.43/Jellyfin.Xtream-v0.9.43.zip",
+        "checksum": "c070faa882790271bf02ac3e2fc4f281",
+        "timestamp": "2026-12-06T21:40:13Z"
+      },
+      {
         "version": "0.9.42.0",
         "changelog": "Fix saving plugin settings failing with HTTP 500 (endless spinner) after a catalog update. Config pages now show an error instead of spinning.",
         "targetAbi": "10.11.0.0",
