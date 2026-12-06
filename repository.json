@@ -9,11 +9,11 @@
     "versions": [
       {
         "version": "0.9.38.0",
-        "changelog": "Free channels: M3U playlists (default iptv-org sports + India) filtered by keyword (default: cricket channels) appear as an extra Live TV category. They stream directly from their own URL and never use the Xtream provider's connection.",
+        "changelog": "Free channels: M3U playlists (default iptv-org sports + India) filtered by keyword (default: cricket channels) appear as an extra Live TV category. They stream directly from their own URL and never use the Xtream provider's connection, transcode like provider channels, and support TV overrides (number, name, logo).",
         "targetAbi": "10.11.0.0",
         "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.38/Jellyfin.Xtream-v0.9.38.zip",
-        "checksum": "40a3db7503cc4a81d9d7f50c6ba53ae0",
-        "timestamp": "2026-12-06T14:12:53Z"
+        "checksum": "a2c8edd89e38314aaac23fc0820e2c84",
+        "timestamp": "2026-12-06T14:19:18Z"
       },
       {
         "version": "0.9.37.0",
