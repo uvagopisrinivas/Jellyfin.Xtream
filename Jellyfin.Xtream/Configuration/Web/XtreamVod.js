@@ -12,7 +12,7 @@ export default function (view) {
     const visible = view.querySelector("#Visible");
     getConfig.then((config) => visible.checked = config.IsVodVisible);
     const tmdbOverride = view.querySelector("#TmdbOverride");
-    getConfig.then((config) => TmdbOverride.checked = config.IsTmdbVodOverride);
+    getConfig.then((config) => tmdbOverride.checked = config.IsTmdbVodOverride);
     const table = view.querySelector('#VodContent');
     Xtream.populateCategoriesTable(
       table,

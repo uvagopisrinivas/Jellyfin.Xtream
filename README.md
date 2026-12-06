@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.40"
+VERSION="0.9.41"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.41** - Fix the Channel access table on the Live TV page: users already added were not shown (the row's dropdown failed to build) and Add then reported "already added". The table now uses a plain dropdown, shows saved users, and gives clear messages (no user with that name, already in the list, type a name first). Also fix a typo on the VOD page that read the TMDB override checkbox through a browser global instead of its variable.
 - **v0.9.40** - Live TV channel access per user: administrators get both and all other users get [FREE] channels only by default. Users added in the Channel access table at the top of the Live TV page (with a search box) get Regular only (provider channels) or Both. Provider channels are tagged `xtream-regular` and free channels `xtream-free`; the plugin adds the matching tag to each user's blocked tags on save, at startup and hourly (task "Xtream: apply Live TV user access"). Other blocked tags, including `xtream-restricted` for adult channels, are left unchanged. The free channel editor is removed; the four default free categories are fixed. Fix config pages losing category selections after the page was revisited: rows were added again and each visit added another Save handler with its own stale selection, so several saves raced.
 - **v0.9.39** - Free channels: several categories, each with its own playlists, groups and keywords. Defaults use only English, Hindi, Telugu and Tamil iptv-org playlists: `FREE | CRICKET`, `FREE | TELUGU`, `FREE | KIDS` and `FREE | ENGLISH` (FX, AMC, MGM, Star Movies, AXN, Animal Planet, Nat Geo, Discovery). Categories can be added, edited and removed on the Live TV page. Free channel names end in `[FREE]` (also when renamed on the TV overrides page). Channels ticked in v0.9.38 stay ticked.
 - **v0.9.38** - Free channels: add M3U playlists (default: iptv-org sports and India) on the Live TV page and the matching channels (default keywords: cricket channels) appear as an extra category, `FREE | CRICKET`, in the normal channel selection. They stream directly from their own URL (HLS supported, playlist user-agent/referrer passed to FFmpeg) and never use the Xtream provider or its connection limit. They transcode like provider channels, and can be renamed, renumbered and given a logo on the TV overrides page. No guide data for these channels.

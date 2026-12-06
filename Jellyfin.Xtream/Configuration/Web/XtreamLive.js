@@ -47,11 +47,8 @@ export default function (view) {
           td.textContent = nameOf(entry.UserId);
           tr.appendChild(td);
           td = document.createElement('td');
-          const container = document.createElement('div');
-          container.className = 'selectContainer';
-          const select = document.createElement('select', { is: 'emby-select' });
-          select.setAttribute('is', 'emby-select');
-          select.setAttribute('label', '');
+          const select = document.createElement('select');
+          select.className = 'access-select';
           for (const [value, label] of Object.entries(accessLabels)) {
             const opt = document.createElement('option');
             opt.value = value;
@@ -60,8 +57,7 @@ export default function (view) {
           }
           select.value = entry.Access;
           select.onchange = () => entry.Access = select.value;
-          container.appendChild(select);
-          td.appendChild(container);
+          td.appendChild(select);
           tr.appendChild(td);
           td = document.createElement('td');
           const remove = document.createElement('button');
@@ -70,7 +66,7 @@ export default function (view) {
           remove.className = 'paper-icon-button-light';
           const icon = document.createElement('span');
           icon.className = 'material-icons delete';
-          icon.ariaHidden = true;
+          icon.setAttribute('aria-hidden', 'true');
           remove.appendChild(icon);
           remove.onclick = () => {
             selected = selected.filter((s) => s !== entry);
@@ -84,9 +80,18 @@ export default function (view) {
     };
     const addUser = () => {
       const term = search.value.trim().toLowerCase();
-      const user = available().find((u) => u.Name.toLowerCase() === term);
+      if (!term) {
+        Dashboard.alert('Type a user name first.');
+        return;
+      }
+      const user = users.find((u) => u.Name.toLowerCase() === term);
       if (!user) {
-        Dashboard.alert(term ? 'No user with that name, or already added.' : 'Type a user name first.');
+        Dashboard.alert(`No user named "${search.value.trim()}".`);
+        return;
+      }
+      if (selected.some((s) => s.UserId === user.UserId)) {
+        Dashboard.alert(`${user.Name} is already in the list.`);
+        search.value = '';
         return;
       }
       selected.push({ UserId: user.UserId, Access: 'RegularOnly' });
@@ -109,8 +114,12 @@ export default function (view) {
       selected = (config.UserChannelAccess || [])
         .map((e) => ({ UserId: norm(e.UserId), Access: e.Access }))
         .filter((e) => known.has(e.UserId) && accessLabels[e.Access]);
-      renderSelected();
       renderPicker();
+      renderSelected();
+    }).catch((err) => {
+      console.error('Xtream: failed to load users', err);
+      empty.textContent = 'Could not load users. Reload the page to try again.';
+      empty.style.display = '';
     });
 
     const table = view.querySelector('#LiveContent');
