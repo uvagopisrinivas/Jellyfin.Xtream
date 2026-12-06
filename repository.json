@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.39.0",
+        "changelog": "Free channel categories: FREE | CRICKET, FREE | TELUGU, FREE | KIDS and FREE | ENGLISH by default (English, Hindi, Telugu and Tamil playlists only). Categories can be added, edited and removed. Free channel names end in [FREE].",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.39/Jellyfin.Xtream-v0.9.39.zip",
+        "checksum": "92dfd0e5d7336c21c5476a95fa0b1066",
+        "timestamp": "2026-12-06T15:39:11Z"
+      },
+      {
         "version": "0.9.38.0",
         "changelog": "Free channels: M3U playlists (default iptv-org sports + India) filtered by keyword (default: cricket channels) appear as an extra Live TV category. They stream directly from their own URL and never use the Xtream provider's connection, transcode like provider channels, and support TV overrides (number, name, logo).",
         "targetAbi": "10.11.0.0",
