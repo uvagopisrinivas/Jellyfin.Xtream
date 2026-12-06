@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.41.0",
+        "changelog": "Fix the Channel access table not showing saved users; clearer messages when adding users. Fix VOD page variable typo.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.41/Jellyfin.Xtream-v0.9.41.zip",
+        "checksum": "b060056380d5fcdf241249046c413fa4",
+        "timestamp": "2026-12-06T18:57:21Z"
+      },
+      {
         "version": "0.9.40.0",
         "changelog": "Per-user Live TV channel access: admins get Both, other users Free only; add users on the Live TV page for Regular only or Both. Free categories fixed. Fix config pages losing category selections after revisiting.",
         "targetAbi": "10.11.0.0",
