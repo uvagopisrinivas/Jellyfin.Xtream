@@ -159,10 +159,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             "Jellyfin.LiveTv",
             "Jellyfin.LiveTv.Channels.RefreshChannelsScheduledTask");
 
-        // Apply the per-user regular / free channel access.
-        TaskService.CancelIfRunningAndQueue(
-            "Jellyfin.Xtream",
-            "Jellyfin.Xtream.Service.ChannelAccessTask");
+        // Apply the per-user regular / free channel access. Use the compile-time type: after an
+        // in-process restart (plugin update) an older copy of this assembly is still loaded, and a
+        // lookup by name can return its type, which the task manager does not know.
+        TaskService.CancelIfRunningAndQueue<Service.ChannelAccessTask>();
     }
 
     /// <summary>

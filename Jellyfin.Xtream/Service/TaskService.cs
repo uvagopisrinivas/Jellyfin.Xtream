@@ -51,4 +51,18 @@ public class TaskService(ITaskManager taskManager)
             .MakeGenericMethod(refreshType)?
             .Invoke(taskManager, []);
     }
+
+    /// <summary>
+    /// Queues a task of this plugin. Does nothing if the task manager does not know the task, so a
+    /// configuration save never fails because of it (the task also runs at startup and hourly).
+    /// </summary>
+    /// <typeparam name="T">The task type.</typeparam>
+    public void CancelIfRunningAndQueue<T>()
+        where T : IScheduledTask
+    {
+        if (taskManager.ScheduledTasks.Any(t => t.ScheduledTask.GetType() == typeof(T)))
+        {
+            taskManager.CancelIfRunningAndQueue<T>();
+        }
+    }
 }

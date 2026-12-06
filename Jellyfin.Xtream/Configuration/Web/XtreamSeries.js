@@ -25,9 +25,13 @@ export default function (view) {
         ApiClient.getPluginConfiguration(pluginId).then((config) => {
           config.IsSeriesVisible = visible.checked;
           config.Series = data;
-          ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
+          return ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
             Dashboard.processPluginConfigurationUpdateResult(result);
           });
+        }).catch((err) => {
+          console.error('Xtream: save failed', err);
+          Dashboard.hideLoadingMsg();
+          Dashboard.alert('Saving failed. Check the server log.');
         });
 
         e.preventDefault();

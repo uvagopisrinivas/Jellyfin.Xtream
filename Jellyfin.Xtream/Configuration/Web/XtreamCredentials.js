@@ -61,10 +61,14 @@ export default function (view) {
         config.Password = view.querySelector('#Password').value;
         config.UserAgent = view.querySelector('#UserAgent').value;
         config.PreferredAudioLanguage = view.querySelector('#PreferredAudioLanguage').value;
-        ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
+        return ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
           reloadStatus();
           Dashboard.processPluginConfigurationUpdateResult(result);
         });
+      }).catch((err) => {
+        console.error('Xtream: save failed', err);
+        Dashboard.hideLoadingMsg();
+        Dashboard.alert('Saving failed. Check the server log.');
       });
 
       e.preventDefault();

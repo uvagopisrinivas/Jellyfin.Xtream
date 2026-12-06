@@ -74,9 +74,13 @@ export default function (view) {
             data,
             overrides => Object.keys(overrides).length > 0
           );
-          ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
+          return ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
             Dashboard.processPluginConfigurationUpdateResult(result);
           });
+        }).catch((err) => {
+          console.error('Xtream: save failed', err);
+          Dashboard.hideLoadingMsg();
+          Dashboard.alert('Saving failed. Check the server log.');
         });
 
         e.preventDefault();
