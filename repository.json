@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.42.0",
+        "changelog": "Fix saving plugin settings failing with HTTP 500 (endless spinner) after a catalog update. Config pages now show an error instead of spinning.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.42/Jellyfin.Xtream-v0.9.42.zip",
+        "checksum": "aecc5ad8056d62fa4285beeeaad9a292",
+        "timestamp": "2026-12-06T19:24:02Z"
+      },
+      {
         "version": "0.9.41.0",
         "changelog": "Fix the Channel access table not showing saved users; clearer messages when adding users. Fix VOD page variable typo.",
         "targetAbi": "10.11.0.0",
