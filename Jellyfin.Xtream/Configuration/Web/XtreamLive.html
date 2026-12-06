@@ -1,8 +1,40 @@
 <div id="XtreamLivePage" data-role="page" class="page type-interior pluginConfigurationPage withTabs"
-  data-require="emby-input,emby-button,emby-textarea" data-controller="__plugin/XtreamLive.js">
+  data-require="emby-input,emby-button,emby-select,emby-checkbox" data-controller="__plugin/XtreamLive.js">
   <div data-role="content">
     <div class="content-primary">
       <form id="XtreamLiveForm">
+        <div class="sectionTitleContainer flex align-items-center">
+          <h2 class="sectionTitle">Channel access</h2>
+        </div>
+        <div class="fieldDescription">
+          Administrators get both; all other users get [FREE] channels only. Add users below to give them provider channels (Regular only) or both.
+          Adult restrictions below still apply. Click Save to apply.
+        </div>
+        <table class="access-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Access</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="UserAccess">
+          </tbody>
+        </table>
+        <div id="UserAccessEmpty" class="fieldDescription">No users added. Only administrators can watch provider channels.</div>
+        <div class="access-add">
+          <div class="inputContainer">
+            <input is="emby-input" id="UserSearch" type="text" list="UserNames" autocomplete="off"
+              label="Add user (type to search)" />
+            <datalist id="UserNames"></datalist>
+          </div>
+          <button is="emby-button" type="button" id="AddUser" class="raised emby-button">
+            <span>Add</span>
+          </button>
+        </div>
+        <div class="sectionTitleContainer flex align-items-center">
+          <h2 class="sectionTitle">Catch-up</h2>
+        </div>
         <div class="checkboxContainer checkboxContainer-withDescription">
           <label>
             <input is="emby-checkbox" id="Visible" name="Visible" type="checkbox" />
@@ -19,21 +51,6 @@
         </div>
         <div class="inputContainer">
           <input is="emby-input" id="RestrictedTag" name="RestrictedTag" type="text" label="Restriction tag" />
-        </div>
-        <div class="sectionTitleContainer flex align-items-center">
-          <h2 class="sectionTitle">Free channels</h2>
-        </div>
-        <div class="fieldDescription">
-          Each category below appears in the channel selection list. A channel is listed when it comes from one of the
-          playlists, its playlist group matches one of the groups (if set) and its name contains one of the keywords (if set).
-          Free channels stream directly from their own URL, never use your Xtream provider's connection, and are shown with
-          [FREE] after their name. Remove every category to go back to the defaults. Save, then reopen this page to see changes.
-        </div>
-        <div id="FreeCategories"></div>
-        <div>
-          <button is="emby-button" type="button" id="AddFreeCategory" class="raised emby-button">
-            <span>Add category</span>
-          </button>
         </div>
         <div class="sectionTitleContainer flex align-items-center">
           <h2 class="sectionTitle">Channel selection</h2>

@@ -52,7 +52,7 @@ export default function (view) {
       view.querySelector('#UserAgent').value = navigator.userAgent;
     });
 
-    view.querySelector('#XtreamCredentialsForm').addEventListener('submit', (e) => {
+    view.querySelector('#XtreamCredentialsForm').onsubmit = (e) => {
       Dashboard.showLoadingMsg();
 
       ApiClient.getPluginConfiguration(pluginId).then((config) => {
@@ -69,6 +69,6 @@ export default function (view) {
 
       e.preventDefault();
       return false;
-    });
+    };
   }));
 }

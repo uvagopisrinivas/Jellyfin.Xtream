@@ -34,3 +34,43 @@
 .overrides-table thead th:first-child {
   width: 0;
 }
+.access-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 0.5em;
+}
+.access-table th {
+  text-align: left;
+  padding: 0.5em 0.5em 0.5em 0;
+}
+.access-table td {
+  padding: 0.25em 0.5em 0.25em 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  vertical-align: middle;
+}
+.access-table th:nth-child(1) {
+  width: 100%;
+}
+.access-table td:nth-child(2) {
+  min-width: 12em;
+}
+.access-table td:nth-child(3) {
+  width: 0;
+  text-align: right;
+}
+.access-table .selectContainer {
+  margin: 0;
+}
+.access-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 1em;
+  margin: 1em 0 2em;
+}
+.access-add .inputContainer {
+  flex: 1;
+  margin-bottom: 0;
+}
+.access-add .emby-button {
+  margin: 0;
+}

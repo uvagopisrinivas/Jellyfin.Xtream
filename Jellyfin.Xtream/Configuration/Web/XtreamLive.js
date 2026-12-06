@@ -7,75 +7,112 @@ export default function (view) {
   ).then((Xtream) => {
     const pluginId = Xtream.pluginConfig.UniqueId;
     Xtream.setTabs(1);
-
     const getConfig = ApiClient.getPluginConfiguration(pluginId);
     const visible = view.querySelector("#Visible");
     const restrictedCategories = view.querySelector("#RestrictedCategories");
     const restrictedTag = view.querySelector("#RestrictedTag");
-    const freeContainer = view.querySelector("#FreeCategories");
-    let freeCategories = [];
-
-    const field = (label, value, onChange, multiline) => {
-      const div = document.createElement('div');
-      div.className = 'inputContainer';
-      const caption = document.createElement('label');
-      caption.className = 'inputLabel inputLabelUnfocused';
-      caption.textContent = label;
-      const input = document.createElement(multiline ? 'textarea' : 'input');
-      input.className = multiline ? 'emby-textarea' : 'emby-input';
-      if (multiline) {
-        input.rows = 3;
-      } else {
-        input.type = 'text';
-      }
-      input.value = value ?? '';
-      input.addEventListener('change', () => onChange(input.value));
-      div.appendChild(caption);
-      div.appendChild(input);
-      return div;
-    };
-
-    const renderFree = () => {
-      freeContainer.innerHTML = '';
-      freeCategories.forEach((category, index) => {
-        const box = document.createElement('div');
-        box.className = 'paperList';
-        box.style.padding = '1em';
-        box.style.marginBottom = '1em';
-        box.appendChild(field('Category name', category.Name, (v) => category.Name = v));
-        box.appendChild(field('M3U playlist URLs (one per line)', category.Playlists, (v) => category.Playlists = v, true));
-        box.appendChild(field('Playlist groups (comma separated, e.g. Kids, Sports; empty = all)', category.Groups, (v) => category.Groups = v));
-        box.appendChild(field('Name keywords (comma separated, whole words; empty = all)', category.Keywords, (v) => category.Keywords = v));
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'raised emby-button';
-        remove.textContent = 'Remove category';
-        remove.addEventListener('click', () => {
-          freeCategories.splice(index, 1);
-          renderFree();
-        });
-        box.appendChild(remove);
-        freeContainer.appendChild(box);
-      });
-    };
-
-    view.querySelector('#AddFreeCategory').addEventListener('click', () => {
-      const nextId = freeCategories.reduce((max, c) => Math.max(max, c.Id), 1999999999) + 1;
-      freeCategories.push({ Id: nextId, Name: 'FREE | NEW', Playlists: '', Groups: '', Keywords: '' });
-      renderFree();
-    });
     getConfig.then((config) => {
       visible.checked = config.IsCatchupVisible;
       restrictedCategories.value = config.RestrictedLiveTvCategories ?? '';
       restrictedTag.value = config.RestrictedTag ?? '';
-      // An empty list means the built-in defaults; show them so they can be edited.
-      const saved = config.FreeChannelCategories ?? [];
-      const load = saved.length > 0 ? Promise.resolve(saved) : Xtream.fetchJson('Xtream/FreeChannelDefaults');
-      load.then((categories) => {
-        freeCategories = categories.map((c) => ({ ...c }));
-        renderFree();
-      });
     });
+
+    // Everyone gets free channels only; users listed here get Regular only or Both.
+    const accessLabels = { RegularOnly: 'Regular only', Both: 'Both' };
+    const userTable = view.querySelector('#UserAccess');
+    const empty = view.querySelector('#UserAccessEmpty');
+    const search = view.querySelector('#UserSearch');
+    const names = view.querySelector('#UserNames');
+    let users = [];
+    let selected = [];
+    const nameOf = (id) => (users.find((u) => u.UserId === id) || {}).Name || id;
+    const available = () => users.filter((u) => !selected.some((s) => s.UserId === u.UserId));
+    const renderPicker = () => {
+      names.innerHTML = '';
+      available().forEach((u) => {
+        const opt = document.createElement('option');
+        opt.value = u.Name;
+        names.appendChild(opt);
+      });
+    };
+    const renderSelected = () => {
+      userTable.innerHTML = '';
+      empty.style.display = selected.length ? 'none' : '';
+      userTable.parentElement.style.display = selected.length ? '' : 'none';
+      selected
+        .sort((a, b) => nameOf(a.UserId).localeCompare(nameOf(b.UserId)))
+        .forEach((entry) => {
+          const tr = document.createElement('tr');
+          let td = document.createElement('td');
+          td.textContent = nameOf(entry.UserId);
+          tr.appendChild(td);
+          td = document.createElement('td');
+          const container = document.createElement('div');
+          container.className = 'selectContainer';
+          const select = document.createElement('select', { is: 'emby-select' });
+          select.setAttribute('is', 'emby-select');
+          select.setAttribute('label', '');
+          for (const [value, label] of Object.entries(accessLabels)) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = label;
+            select.appendChild(opt);
+          }
+          select.value = entry.Access;
+          select.onchange = () => entry.Access = select.value;
+          container.appendChild(select);
+          td.appendChild(container);
+          tr.appendChild(td);
+          td = document.createElement('td');
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.title = 'Remove';
+          remove.className = 'paper-icon-button-light';
+          const icon = document.createElement('span');
+          icon.className = 'material-icons delete';
+          icon.ariaHidden = true;
+          remove.appendChild(icon);
+          remove.onclick = () => {
+            selected = selected.filter((s) => s !== entry);
+            renderSelected();
+            renderPicker();
+          };
+          td.appendChild(remove);
+          tr.appendChild(td);
+          userTable.appendChild(tr);
+        });
+    };
+    const addUser = () => {
+      const term = search.value.trim().toLowerCase();
+      const user = available().find((u) => u.Name.toLowerCase() === term);
+      if (!user) {
+        Dashboard.alert(term ? 'No user with that name, or already added.' : 'Type a user name first.');
+        return;
+      }
+      selected.push({ UserId: user.UserId, Access: 'RegularOnly' });
+      search.value = '';
+      renderSelected();
+      renderPicker();
+    };
+    view.querySelector('#AddUser').onclick = addUser;
+    search.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addUser();
+      }
+    };
+    userTable.innerHTML = '';
+    Promise.all([getConfig, Xtream.fetchJson('Xtream/UserAccess')]).then(([config, list]) => {
+      users = list;
+      const known = new Set(users.map((u) => u.UserId));
+      const norm = (id) => (id || '').replace(/-/g, '').toLowerCase();
+      selected = (config.UserChannelAccess || [])
+        .map((e) => ({ UserId: norm(e.UserId), Access: e.Access }))
+        .filter((e) => known.has(e.UserId) && accessLabels[e.Access]);
+      renderSelected();
+      renderPicker();
+    });
+
     const table = view.querySelector('#LiveContent');
     Xtream.populateCategoriesTable(
       table,
@@ -83,23 +120,22 @@ export default function (view) {
       () => Xtream.fetchJson('Xtream/LiveCategories'),
       (categoryId) => Xtream.fetchJson(`Xtream/LiveCategories/${categoryId}`),
     ).then((data) => {
-      view.querySelector('#XtreamLiveForm').addEventListener('submit', (e) => {
+      // onsubmit (not addEventListener) so a revisited page keeps one handler with the current data.
+      view.querySelector('#XtreamLiveForm').onsubmit = (e) => {
         Dashboard.showLoadingMsg();
-
         ApiClient.getPluginConfiguration(pluginId).then((config) => {
           config.IsCatchupVisible = visible.checked;
           config.RestrictedLiveTvCategories = restrictedCategories.value;
           config.RestrictedTag = restrictedTag.value;
-          config.FreeChannelCategories = freeCategories;
+          config.UserChannelAccess = selected.map((e) => ({ UserId: e.UserId, Access: e.Access }));
           config.LiveTv = data;
           ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
             Dashboard.processPluginConfigurationUpdateResult(result);
           });
         });
-
         e.preventDefault();
         return false;
-      });
+      };
     });
   }));
 }

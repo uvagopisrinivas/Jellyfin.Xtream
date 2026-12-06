@@ -35,7 +35,7 @@ namespace Jellyfin.Xtream.Api;
 [ApiController]
 [Route("[controller]")]
 [Produces(MediaTypeNames.Application.Json)]
-public class XtreamController(IXtreamClient xtreamClient, FreeChannelService freeChannels) : ControllerBase
+public class XtreamController(IXtreamClient xtreamClient, FreeChannelService freeChannels, ChannelAccessService channelAccess) : ControllerBase
 {
     private static CategoryResponse CreateCategoryResponse(Category category) =>
         new()
@@ -227,6 +227,22 @@ public class XtreamController(IXtreamClient xtreamClient, FreeChannelService fre
           cancellationToken).ConfigureAwait(false);
         return Ok(series.Select(CreateItemResponse));
     }
+
+    /// <summary>
+    /// Get every Jellyfin user with their Live TV channel access.
+    /// </summary>
+    /// <returns>The users, sorted by name.</returns>
+    [Authorize(Policy = "RequiresElevation")]
+    [HttpGet("UserAccess")]
+    public ActionResult<IEnumerable<UserAccessResponse>> GetUserAccess() =>
+        Ok(channelAccess.GetUsers()
+            .Select(u => new UserAccessResponse()
+            {
+                UserId = u.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                Name = u.Username,
+                Access = ChannelAccessService.GetAccess(u),
+            })
+            .OrderBy(u => u.Name, System.StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// Get the built-in free channel categories, used when none are configured.

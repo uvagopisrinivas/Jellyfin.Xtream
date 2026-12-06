@@ -158,6 +158,11 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         TaskService.CancelIfRunningAndQueue(
             "Jellyfin.LiveTv",
             "Jellyfin.LiveTv.Channels.RefreshChannelsScheduledTask");
+
+        // Apply the per-user regular / free channel access.
+        TaskService.CancelIfRunningAndQueue(
+            "Jellyfin.Xtream",
+            "Jellyfin.Xtream.Service.ChannelAccessTask");
     }
 
     /// <summary>

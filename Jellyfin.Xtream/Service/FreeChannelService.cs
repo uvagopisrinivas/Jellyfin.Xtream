@@ -85,14 +85,12 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
     ];
 
     /// <summary>
-    /// Gets the free channel categories that have at least one playlist, in configuration order.
+    /// Gets the fixed free channel categories that have at least one playlist.
     /// </summary>
     /// <returns>The categories with unique ids.</returns>
     public static IReadOnlyList<FreeChannelCategory> GetCategories()
     {
-        IEnumerable<FreeChannelCategory> configured = Plugin.Instance.Configuration.FreeChannelCategories;
-        IEnumerable<FreeChannelCategory> source = configured.Any() ? configured : DefaultCategories;
-        return source
+        return DefaultCategories
             .Where(c => c.Id >= FreeChannelCategory.FirstId && GetPlaylistUrls(c.Playlists).Count > 0)
             .GroupBy(c => c.Id)
             .Select(g => g.First())

@@ -69,7 +69,7 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
             {
                 ParsedName parsed = StreamService.ParseName(channel.Name);
                 string? imageUrl = !string.IsNullOrWhiteSpace(channel.StreamIcon) ? channel.StreamIcon : null;
-                string[] tags = parsed.Tags;
+                string[] tags = [.. parsed.Tags, ChannelAccessService.RegularTag];
                 if (restrictedTag.Length > 0
                     && channel.CategoryId.HasValue
                     && restrictedCategoryIds.Contains(channel.CategoryId.Value))
@@ -116,7 +116,7 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
                     Number = (custom?.Number ?? number).ToString(CultureInfo.InvariantCulture),
                     ImageUrl = logo,
                     Name = FreeChannelService.TagName(!string.IsNullOrWhiteSpace(custom?.Name) ? custom.Name : channel.Name),
-                    Tags = ["free-channel"],
+                    Tags = ["free-channel", ChannelAccessService.FreeTag],
                 });
             }
         }

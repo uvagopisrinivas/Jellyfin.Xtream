@@ -19,7 +19,7 @@ export default function (view) {
       (categoryId) => Xtream.fetchJson(`Xtream/SeriesCategories/${categoryId}`),
       { showLanguageFilter: true },
     ).then((data) => {
-      view.querySelector('#XtreamSeriesForm').addEventListener('submit', (e) => {
+      view.querySelector('#XtreamSeriesForm').onsubmit = (e) => {
         Dashboard.showLoadingMsg();
 
         ApiClient.getPluginConfiguration(pluginId).then((config) => {
@@ -32,7 +32,7 @@ export default function (view) {
 
         e.preventDefault();
         return false;
-      });
+      };
     });
   }));
 }

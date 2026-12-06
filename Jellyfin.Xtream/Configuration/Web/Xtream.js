@@ -244,6 +244,7 @@ const populateCategoriesTable = (table, loadConfig, loadCategories, loadItems, o
   return Promise.all([fetchConfig, fetchCategories])
     .then(([config, categories]) => {
       const data = config;
+      table.innerHTML = '';
       for (let i = 0; i < categories.length; ++i) {
         const category = categories[i];
         const wrapper = {

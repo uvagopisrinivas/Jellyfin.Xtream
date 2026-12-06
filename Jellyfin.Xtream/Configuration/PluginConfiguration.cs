@@ -112,9 +112,17 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>
     /// Gets or sets the free channel categories (M3U playlists, e.g. iptv-org). These channels stream
     /// directly from their own URL and never use the Xtream provider or its connection limit.
-    /// When the list is empty, <see cref="Service.FreeChannelService.DefaultCategories"/> is used.
+    /// No longer used: <see cref="Service.FreeChannelService.DefaultCategories"/> is always used.
+    /// Kept so older configuration files still load.
     /// The list must stay empty by default because XmlSerializer appends to an existing list.
     /// </summary>
     public Collection<FreeChannelCategory> FreeChannelCategories { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the users who can watch more than free channels (Regular only or Both).
+    /// Users without an entry get free channels only. The list must stay empty by default because
+    /// XmlSerializer appends to it.
+    /// </summary>
+    public Collection<UserChannelAccess> UserChannelAccess { get; set; } = [];
 }
 #pragma warning restore CA2227

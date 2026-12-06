@@ -21,7 +21,7 @@ export default function (view) {
       (categoryId) => Xtream.fetchJson(`Xtream/VodCategories/${categoryId}`),
       { showLanguageFilter: true },
     ).then((data) => {
-      view.querySelector('#XtreamVodForm').addEventListener('submit', (e) => {
+      view.querySelector('#XtreamVodForm').onsubmit = (e) => {
         Dashboard.showLoadingMsg();
 
         ApiClient.getPluginConfiguration(pluginId).then((config) => {
@@ -35,7 +35,7 @@ export default function (view) {
 
         e.preventDefault();
         return false;
-      });
+      };
     });
   }));
 }
