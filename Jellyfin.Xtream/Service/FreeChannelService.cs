@@ -36,6 +36,8 @@ namespace Jellyfin.Xtream.Service;
 /// <param name="logger">Instance of the <see cref="ILogger"/> interface.</param>
 public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILogger<FreeChannelService> logger) : IDisposable
 {
+    private const int FirstId = 1_000_000_000;
+    private const int FirstNumber = 9001;
     private static readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(30);
     private static readonly Regex _attributeRegex = new("([a-zA-Z0-9-]+)=\"([^\"]*)\"", RegexOptions.Compiled);
 
@@ -141,6 +143,33 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
 
     /// <inheritdoc />
     public void Dispose() => _lock.Dispose();
+
+    /// <summary>
+    /// Gets the free channels ticked on the Live TV page, with their default channel numbers.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The selected channels and their numbers; empty when the category is not selected.</returns>
+    public async Task<IReadOnlyList<(FreeChannel Channel, int Number)>> GetSelectedChannelsAsync(CancellationToken cancellationToken)
+    {
+        if (!IsEnabled
+            || !Plugin.Instance.Configuration.LiveTv.TryGetValue(StreamService.FreeChannelCategoryId, out HashSet<int>? selected))
+        {
+            return [];
+        }
+
+        IReadOnlyList<FreeChannel> channels = await GetChannelsAsync(cancellationToken).ConfigureAwait(false);
+        return channels
+            .Select((channel, index) => (Channel: channel, Number: DefaultNumber(index)))
+            .Where(c => selected.Count == 0 || selected.Contains(c.Channel.Id))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Gets the default channel number for the channel at the given position in the sorted list.
+    /// </summary>
+    /// <param name="index">The position in the list.</param>
+    /// <returns>The channel number.</returns>
+    public static int DefaultNumber(int index) => FirstNumber + index;
 
     /// <summary>
     /// Finds a free channel by its id.
@@ -282,10 +311,14 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
         return -1;
     }
 
+    /// <summary>
+    /// Ids are kept in 1,000,000,000-1,999,999,998 so they can never equal an Xtream stream id,
+    /// which matters because channel overrides are stored by id for both kinds of channel.
+    /// </summary>
     private static int StableId(string key)
     {
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(key));
-        int id = BitConverter.ToInt32(hash, 0) & 0x7FFFFFFF;
-        return id == 0 ? 1 : id;
+        uint value = BitConverter.ToUInt32(hash, 0);
+        return FirstId + (int)(value % 999_999_999);
     }
 }

@@ -136,7 +136,7 @@ public class XtreamController(IXtreamClient xtreamClient, FreeChannelService fre
             {
                 Id = channel.Id,
                 Name = channel.Name,
-                Number = 9001 + index,
+                Number = FreeChannelService.DefaultNumber(index),
             }));
         }
 
@@ -241,6 +241,19 @@ public class XtreamController(IXtreamClient xtreamClient, FreeChannelService fre
     {
         IEnumerable<StreamInfo> streams = await Plugin.Instance.StreamService.GetLiveStreams(cancellationToken).ConfigureAwait(false);
         var channels = streams.Select(CreateChannelResponse).ToList();
+
+        // Free channels can be overridden like provider channels; they are listed with their playlist values.
+        foreach ((FreeChannel channel, int number) in await freeChannels.GetSelectedChannelsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            channels.Add(new ChannelResponse()
+            {
+                Id = channel.Id,
+                Number = number,
+                Name = channel.Name,
+                LogoUrl = channel.LogoUrl ?? string.Empty,
+            });
+        }
+
         return Ok(channels);
     }
 }

@@ -22,6 +22,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Xtream.Client;
 using Jellyfin.Xtream.Client.Models;
+using Jellyfin.Xtream.Configuration;
 using Jellyfin.Xtream.Service;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
@@ -102,29 +103,19 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
     private async Task<List<ChannelInfo>> GetFreeChannelInfosAsync(CancellationToken cancellationToken)
     {
         List<ChannelInfo> items = [];
-        if (!FreeChannelService.IsEnabled
-            || !Plugin.Instance.Configuration.LiveTv.TryGetValue(StreamService.FreeChannelCategoryId, out HashSet<int>? selected))
-        {
-            return items;
-        }
-
         try
         {
-            IReadOnlyList<FreeChannel> channels = await freeChannels.GetChannelsAsync(cancellationToken).ConfigureAwait(false);
-            for (int i = 0; i < channels.Count; i++)
+            var overrides = Plugin.Instance.Configuration.LiveTvOverrides;
+            foreach ((FreeChannel channel, int number) in await freeChannels.GetSelectedChannelsAsync(cancellationToken).ConfigureAwait(false))
             {
-                FreeChannel channel = channels[i];
-                if (selected.Count > 0 && !selected.Contains(channel.Id))
-                {
-                    continue;
-                }
-
+                overrides.TryGetValue(channel.Id, out ChannelOverrides? custom);
+                string? logo = !string.IsNullOrWhiteSpace(custom?.LogoUrl) ? custom.LogoUrl : channel.LogoUrl;
                 items.Add(new ChannelInfo()
                 {
                     Id = StreamService.ToGuid(StreamService.FreeChannelPrefix, channel.Id, 0, 0).ToString(),
-                    Number = (9001 + i).ToString(CultureInfo.InvariantCulture),
-                    ImageUrl = channel.LogoUrl,
-                    Name = channel.Name,
+                    Number = (custom?.Number ?? number).ToString(CultureInfo.InvariantCulture),
+                    ImageUrl = logo,
+                    Name = !string.IsNullOrWhiteSpace(custom?.Name) ? custom.Name : channel.Name,
                     Tags = ["free-channel"],
                 });
             }
