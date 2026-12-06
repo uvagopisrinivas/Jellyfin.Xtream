@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.40.0",
+        "changelog": "Per-user Live TV channel access: admins get Both, other users Free only; add users on the Live TV page for Regular only or Both. Free categories fixed. Fix config pages losing category selections after revisiting.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.40/Jellyfin.Xtream-v0.9.40.zip",
+        "checksum": "3e98f275ec5e94063c01a50972d04f3e",
+        "timestamp": "2026-12-06T18:31:52Z"
+      },
+      {
         "version": "0.9.39.0",
         "changelog": "Free channel categories: FREE | CRICKET, FREE | TELUGU, FREE | KIDS and FREE | ENGLISH by default (English, Hindi, Telugu and Tamil playlists only). Categories can be added, edited and removed. Free channel names end in [FREE].",
         "targetAbi": "10.11.0.0",
