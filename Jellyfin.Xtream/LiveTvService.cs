@@ -115,7 +115,7 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
                     Id = StreamService.ToGuid(StreamService.FreeChannelPrefix, channel.Id, 0, 0).ToString(),
                     Number = (custom?.Number ?? number).ToString(CultureInfo.InvariantCulture),
                     ImageUrl = logo,
-                    Name = !string.IsNullOrWhiteSpace(custom?.Name) ? custom.Name : channel.Name,
+                    Name = FreeChannelService.TagName(!string.IsNullOrWhiteSpace(custom?.Name) ? custom.Name : channel.Name),
                     Tags = ["free-channel"],
                 });
             }

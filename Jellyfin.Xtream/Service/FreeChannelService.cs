@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -29,7 +30,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Xtream.Service;
 
 /// <summary>
-/// Loads free channels from M3U playlists (e.g. iptv-org) and filters them by keyword.
+/// Loads free channels from M3U playlists (e.g. iptv-org), grouped into the configured categories.
 /// These channels are streamed directly from their own URL and never use the Xtream provider.
 /// </summary>
 /// <param name="httpClientFactory">Instance of the <see cref="IHttpClientFactory"/> interface.</param>
@@ -38,45 +39,198 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
 {
     private const int FirstId = 1_000_000_000;
     private const int FirstNumber = 9001;
+    private const int NumbersPerCategory = 1000;
+    private const string Languages = "https://iptv-org.github.io/iptv/languages/";
     private static readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(30);
     private static readonly Regex _attributeRegex = new("([a-zA-Z0-9-]+)=\"([^\"]*)\"", RegexOptions.Compiled);
 
     private readonly SemaphoreSlim _lock = new(1, 1);
-    private (string Key, DateTime FetchedAt, IReadOnlyList<FreeChannel> Channels)? _cache;
+    private readonly ConcurrentDictionary<string, (DateTime FetchedAt, IReadOnlyList<FreeChannel> Channels)> _playlists = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Gets a value indicating whether free channels are configured.
+    /// Gets the categories used when none are configured. Only English and Indian-language
+    /// (Hindi, Telugu, Tamil) playlists are used. FREE | CRICKET keeps the id used by v0.9.38,
+    /// so channels ticked there stay ticked.
     /// </summary>
-    public static bool IsEnabled => GetPlaylistUrls(Plugin.Instance.Configuration).Count > 0;
-
-    /// <summary>
-    /// Gets the configured category name.
-    /// </summary>
-    public static string CategoryName
-    {
-        get
+    public static IReadOnlyList<FreeChannelCategory> DefaultCategories { get; } =
+    [
+        new FreeChannelCategory
         {
-            string name = Plugin.Instance.Configuration.FreeChannelCategoryName?.Trim() ?? string.Empty;
-            return name.Length > 0 ? name : "FREE CHANNELS";
-        }
+            Id = FreeChannelCategory.FirstId,
+            Name = "FREE | CRICKET",
+            Playlists = $"{Languages}eng.m3u\n{Languages}hin.m3u\n{Languages}tel.m3u\n{Languages}tam.m3u",
+            Groups = "Sports",
+            Keywords = "cricket, willow, star sports, sony sports ten, sony ten, ten sports, t sports, ptv sports, dd sports, a sports, sky sports cricket, fox cricket, supersport cricket",
+        },
+        new FreeChannelCategory
+        {
+            Id = FreeChannelCategory.FirstId + 1,
+            Name = "FREE | TELUGU",
+            Playlists = $"{Languages}tel.m3u",
+        },
+        new FreeChannelCategory
+        {
+            Id = FreeChannelCategory.FirstId + 2,
+            Name = "FREE | KIDS",
+            Playlists = $"{Languages}eng.m3u\n{Languages}hin.m3u\n{Languages}tel.m3u\n{Languages}tam.m3u",
+            Groups = "Kids",
+        },
+        new FreeChannelCategory
+        {
+            Id = FreeChannelCategory.FirstId + 3,
+            Name = "FREE | ENGLISH",
+            Playlists = $"{Languages}eng.m3u",
+            Keywords = "fx, fxx, amc, mgm, star movies, axn, animal planet, nat geo, national geographic, discovery",
+        },
+    ];
+
+    /// <summary>
+    /// Gets the free channel categories that have at least one playlist, in configuration order.
+    /// </summary>
+    /// <returns>The categories with unique ids.</returns>
+    public static IReadOnlyList<FreeChannelCategory> GetCategories()
+    {
+        IEnumerable<FreeChannelCategory> configured = Plugin.Instance.Configuration.FreeChannelCategories;
+        IEnumerable<FreeChannelCategory> source = configured.Any() ? configured : DefaultCategories;
+        return source
+            .Where(c => c.Id >= FreeChannelCategory.FirstId && GetPlaylistUrls(c.Playlists).Count > 0)
+            .GroupBy(c => c.Id)
+            .Select(g => g.First())
+            .Select(c => new FreeChannelCategory
+            {
+                Id = c.Id,
+                Name = string.IsNullOrWhiteSpace(c.Name) ? "FREE CHANNELS" : c.Name.Trim(),
+                Playlists = c.Playlists,
+                Groups = c.Groups ?? string.Empty,
+                Keywords = c.Keywords ?? string.Empty,
+            })
+            .ToList();
     }
 
     /// <summary>
-    /// Gets all free channels that match the configured keywords, sorted by name.
+    /// Finds a configured free channel category.
     /// </summary>
+    /// <param name="id">The category id.</param>
+    /// <returns>The category, or null if the id is not a free channel category.</returns>
+    public static FreeChannelCategory? FindCategory(int id) =>
+        id >= FreeChannelCategory.FirstId ? GetCategories().FirstOrDefault(c => c.Id == id) : null;
+
+    /// <summary>
+    /// Gets the default channel number for the channel at the given position in a category.
+    /// Each category gets its own block of numbers: 9001, 10001, 11001, ...
+    /// </summary>
+    /// <param name="category">The category.</param>
+    /// <param name="index">The position in the category's sorted channel list.</param>
+    /// <returns>The channel number.</returns>
+    public static int DefaultNumber(FreeChannelCategory category, int index) =>
+        FirstNumber + (Math.Clamp(category.Id - FreeChannelCategory.FirstId, 0, 1000) * NumbersPerCategory) + index;
+
+    /// <summary>
+    /// Adds the [FREE] tag to a channel name so users can tell free channels from provider channels.
+    /// Applied to override names too; a name that already contains the tag is left as is.
+    /// </summary>
+    /// <param name="name">The playlist or override name.</param>
+    /// <returns>The name ending in [FREE].</returns>
+    public static string TagName(string name)
+    {
+        const string Tag = "[FREE]";
+        string trimmed = name.Trim();
+        return trimmed.Contains(Tag, StringComparison.OrdinalIgnoreCase) ? trimmed : trimmed + " " + Tag;
+    }
+
+    /// <summary>
+    /// Gets the channels of a category that match its groups and keywords, sorted by name.
+    /// </summary>
+    /// <param name="category">The category.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The matching channels.</returns>
-    public async Task<IReadOnlyList<FreeChannel>> GetChannelsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<FreeChannel>> GetChannelsAsync(FreeChannelCategory category, CancellationToken cancellationToken)
     {
-        PluginConfiguration config = Plugin.Instance.Configuration;
-        List<string> urls = GetPlaylistUrls(config);
-        if (urls.Count == 0)
+        List<Regex> keywords = ParseKeywords(category.Keywords);
+        HashSet<string> groups = SplitList(category.Groups).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, FreeChannel> byUrl = new(StringComparer.Ordinal);
+        foreach (string url in GetPlaylistUrls(category.Playlists))
         {
-            return [];
+            foreach (FreeChannel channel in await GetPlaylistAsync(url, cancellationToken).ConfigureAwait(false))
+            {
+                if ((groups.Count == 0 || channel.Groups.Any(groups.Contains))
+                    && (keywords.Count == 0 || keywords.Any(k => k.IsMatch(channel.Name))))
+                {
+                    byUrl.TryAdd(channel.Url, channel);
+                }
+            }
         }
 
-        string key = string.Join('\n', urls) + "\n#" + (config.FreeChannelKeywords ?? string.Empty);
-        if (_cache is { } cached && cached.Key == key && DateTime.UtcNow - cached.FetchedAt < _cacheDuration)
+        // Ids must be unique; two playlists can list the same channel name with different URLs.
+        return byUrl.Values
+            .GroupBy(c => c.Id)
+            .Select(g => g.First())
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Gets the free channels ticked on the Live TV page, across all categories, with their default numbers.
+    /// A channel ticked in two categories is returned once, for the first category.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The selected channels and their numbers.</returns>
+    public async Task<IReadOnlyList<(FreeChannel Channel, int Number)>> GetSelectedChannelsAsync(CancellationToken cancellationToken)
+    {
+        SerializableDictionary<int, HashSet<int>> selection = Plugin.Instance.Configuration.LiveTv;
+        List<(FreeChannel Channel, int Number)> result = [];
+        HashSet<int> seen = [];
+        foreach (FreeChannelCategory category in GetCategories())
+        {
+            if (!selection.TryGetValue(category.Id, out HashSet<int>? selected))
+            {
+                continue;
+            }
+
+            IReadOnlyList<FreeChannel> channels = await GetChannelsAsync(category, cancellationToken).ConfigureAwait(false);
+            for (int i = 0; i < channels.Count; i++)
+            {
+                FreeChannel channel = channels[i];
+                if ((selected.Count == 0 || selected.Contains(channel.Id)) && seen.Add(channel.Id))
+                {
+                    result.Add((channel, DefaultNumber(category, i)));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _lock.Dispose();
+
+    /// <summary>
+    /// Finds a free channel by its id in any configured category.
+    /// </summary>
+    /// <param name="id">The channel id.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The channel, or null if it no longer exists.</returns>
+    public async Task<FreeChannel?> FindAsync(int id, CancellationToken cancellationToken)
+    {
+        foreach (FreeChannelCategory category in GetCategories())
+        {
+            IReadOnlyList<FreeChannel> channels = await GetChannelsAsync(category, cancellationToken).ConfigureAwait(false);
+            FreeChannel? channel = channels.FirstOrDefault(c => c.Id == id);
+            if (channel is not null)
+            {
+                return channel;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Downloads and parses one playlist, cached for 30 minutes. A failed download keeps the last good copy.
+    /// </summary>
+    private async Task<IReadOnlyList<FreeChannel>> GetPlaylistAsync(string url, CancellationToken cancellationToken)
+    {
+        if (_playlists.TryGetValue(url, out var cached) && DateTime.UtcNow - cached.FetchedAt < _cacheDuration)
         {
             return cached.Channels;
         }
@@ -84,103 +238,32 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_cache is { } again && again.Key == key && DateTime.UtcNow - again.FetchedAt < _cacheDuration)
+            if (_playlists.TryGetValue(url, out cached) && DateTime.UtcNow - cached.FetchedAt < _cacheDuration)
             {
-                return again.Channels;
+                return cached.Channels;
             }
 
-            List<Regex> keywords = ParseKeywords(config.FreeChannelKeywords);
-            Dictionary<string, FreeChannel> byUrl = new(StringComparer.Ordinal);
-            int failed = 0;
-            foreach (string url in urls)
+            try
             {
-                string content;
-                try
-                {
-                    content = await httpClientFactory.CreateClient(NamedClient.Default)
-                        .GetStringAsync(new Uri(url), cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or UriFormatException)
-                {
-                    failed++;
-                    logger.LogWarning("Failed to load free channel playlist {Url}: {Message}", url, ex.Message);
-                    continue;
-                }
-
-                foreach (FreeChannel channel in Parse(content))
-                {
-                    if (keywords.Count == 0 || keywords.Any(k => k.IsMatch(channel.Name)))
-                    {
-                        byUrl.TryAdd(channel.Url, channel);
-                    }
-                }
+                string content = await httpClientFactory.CreateClient(NamedClient.Default)
+                    .GetStringAsync(new Uri(url), cancellationToken)
+                    .ConfigureAwait(false);
+                List<FreeChannel> channels = Parse(content).ToList();
+                _playlists[url] = (DateTime.UtcNow, channels);
+                logger.LogInformation("Loaded {Count} channels from free playlist {Url}.", channels.Count, url);
+                return channels;
             }
-
-            // Ids must be unique; two playlists can list the same channel name with different URLs.
-            List<FreeChannel> channels = byUrl.Values
-                .GroupBy(c => c.Id)
-                .Select(g => g.First())
-                .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            logger.LogInformation("Loaded {Count} free channels from {Playlists} playlist(s).", channels.Count, urls.Count - failed);
-
-            // Keep the previous list if every playlist failed, so a temporary outage does not remove channels.
-            if (failed == urls.Count && _cache is { } previous)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+                && ex is HttpRequestException or TaskCanceledException or UriFormatException or ArgumentException)
             {
-                return previous.Channels;
+                logger.LogWarning("Failed to load free channel playlist {Url}: {Message}", url, ex.Message);
+                return _playlists.TryGetValue(url, out var stale) ? stale.Channels : [];
             }
-
-            _cache = (key, DateTime.UtcNow, channels);
-            return channels;
         }
         finally
         {
             _lock.Release();
         }
-    }
-
-    /// <inheritdoc />
-    public void Dispose() => _lock.Dispose();
-
-    /// <summary>
-    /// Gets the free channels ticked on the Live TV page, with their default channel numbers.
-    /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The selected channels and their numbers; empty when the category is not selected.</returns>
-    public async Task<IReadOnlyList<(FreeChannel Channel, int Number)>> GetSelectedChannelsAsync(CancellationToken cancellationToken)
-    {
-        if (!IsEnabled
-            || !Plugin.Instance.Configuration.LiveTv.TryGetValue(StreamService.FreeChannelCategoryId, out HashSet<int>? selected))
-        {
-            return [];
-        }
-
-        IReadOnlyList<FreeChannel> channels = await GetChannelsAsync(cancellationToken).ConfigureAwait(false);
-        return channels
-            .Select((channel, index) => (Channel: channel, Number: DefaultNumber(index)))
-            .Where(c => selected.Count == 0 || selected.Contains(c.Channel.Id))
-            .ToList();
-    }
-
-    /// <summary>
-    /// Gets the default channel number for the channel at the given position in the sorted list.
-    /// </summary>
-    /// <param name="index">The position in the list.</param>
-    /// <returns>The channel number.</returns>
-    public static int DefaultNumber(int index) => FirstNumber + index;
-
-    /// <summary>
-    /// Finds a free channel by its id.
-    /// </summary>
-    /// <param name="id">The channel id.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The channel, or null if it no longer exists.</returns>
-    public async Task<FreeChannel?> FindAsync(int id, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<FreeChannel> channels = await GetChannelsAsync(cancellationToken).ConfigureAwait(false);
-        return channels.FirstOrDefault(c => c.Id == id);
     }
 
     /// <summary>
@@ -193,6 +276,7 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
         string? name = null;
         string? tvgId = null;
         string? logo = null;
+        string[] groups = [];
         Dictionary<string, string> headers = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (string raw in content.Split('\n'))
@@ -210,6 +294,7 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
                 string attributes = comma >= 0 ? line[..comma] : line;
                 tvgId = null;
                 logo = null;
+                groups = [];
                 headers = new(StringComparer.OrdinalIgnoreCase);
                 foreach (Match m in _attributeRegex.Matches(attributes))
                 {
@@ -221,6 +306,9 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
                             break;
                         case "tvg-logo":
                             logo = value;
+                            break;
+                        case "group-title":
+                            groups = value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                             break;
                         case "http-user-agent":
                         case "user-agent":
@@ -268,7 +356,7 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
                 && Uri.TryCreate(line, UriKind.Absolute, out Uri? uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
             {
-                yield return new FreeChannel(StableId(tvgId + "|" + name), name, line, string.IsNullOrWhiteSpace(logo) ? null : logo, headers);
+                yield return new FreeChannel(StableId(tvgId + "|" + name), name, line, string.IsNullOrWhiteSpace(logo) ? null : logo, headers, groups);
             }
 
             name = null;
@@ -278,15 +366,17 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
     private static string SanitizeHeader(string value) =>
         new(value.Where(c => c != '"' && c != '\\' && !char.IsControl(c)).ToArray());
 
-    private static List<string> GetPlaylistUrls(PluginConfiguration config) =>
-        (config.FreeChannelPlaylists ?? string.Empty)
+    private static List<string> GetPlaylistUrls(string? playlists) =>
+        (playlists ?? string.Empty)
             .Split(['\n', '\r', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+    private static string[] SplitList(string? value) =>
+        (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     private static List<Regex> ParseKeywords(string? keywords) =>
-        (keywords ?? string.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        SplitList(keywords)
             .Select(k => new Regex(@"\b" + Regex.Escape(k) + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             .ToList();
 

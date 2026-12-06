@@ -21,6 +21,7 @@ using System.Threading.Tasks;
 using Jellyfin.Xtream.Api.Models;
 using Jellyfin.Xtream.Client;
 using Jellyfin.Xtream.Client.Models;
+using Jellyfin.Xtream.Configuration;
 using Jellyfin.Xtream.Service;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -106,15 +107,12 @@ public class XtreamController(IXtreamClient xtreamClient, FreeChannelService fre
         Plugin plugin = Plugin.Instance;
         List<Category> categories = await xtreamClient.GetLiveCategoryAsync(plugin.Creds, cancellationToken).ConfigureAwait(false);
         List<CategoryResponse> response = categories.Select(CreateCategoryResponse).ToList();
-        if (FreeChannelService.IsEnabled)
+        // Free M3U channel categories are listed first.
+        response.InsertRange(0, FreeChannelService.GetCategories().Select(c => new CategoryResponse()
         {
-            // Free M3U channels are listed first, as their own category.
-            response.Insert(0, new CategoryResponse()
-            {
-                Id = StreamService.FreeChannelCategoryId,
-                Name = FreeChannelService.CategoryName,
-            });
-        }
+            Id = c.Id,
+            Name = c.Name,
+        }));
 
         return Ok(response);
     }
@@ -129,14 +127,14 @@ public class XtreamController(IXtreamClient xtreamClient, FreeChannelService fre
     [HttpGet("LiveCategories/{categoryId}")]
     public async Task<ActionResult<IEnumerable<StreamInfo>>> GetLiveStreams(int categoryId, CancellationToken cancellationToken)
     {
-        if (categoryId == StreamService.FreeChannelCategoryId)
+        if (FreeChannelService.FindCategory(categoryId) is { } category)
         {
-            IReadOnlyList<FreeChannel> free = await freeChannels.GetChannelsAsync(cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<FreeChannel> free = await freeChannels.GetChannelsAsync(category, cancellationToken).ConfigureAwait(false);
             return Ok(free.Select((channel, index) => new ItemResponse()
             {
                 Id = channel.Id,
                 Name = channel.Name,
-                Number = FreeChannelService.DefaultNumber(index),
+                Number = FreeChannelService.DefaultNumber(category, index),
             }));
         }
 
@@ -229,6 +227,14 @@ public class XtreamController(IXtreamClient xtreamClient, FreeChannelService fre
           cancellationToken).ConfigureAwait(false);
         return Ok(series.Select(CreateItemResponse));
     }
+
+    /// <summary>
+    /// Get the built-in free channel categories, used when none are configured.
+    /// </summary>
+    /// <returns>The default categories.</returns>
+    [Authorize(Policy = "RequiresElevation")]
+    [HttpGet("FreeChannelDefaults")]
+    public ActionResult<IEnumerable<FreeChannelCategory>> GetFreeChannelDefaults() => Ok(FreeChannelService.DefaultCategories);
 
     /// <summary>
     /// Get all configured TV channels.

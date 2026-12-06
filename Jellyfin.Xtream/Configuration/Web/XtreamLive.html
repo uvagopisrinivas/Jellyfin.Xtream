@@ -23,18 +23,17 @@
         <div class="sectionTitleContainer flex align-items-center">
           <h2 class="sectionTitle">Free channels</h2>
         </div>
-        <div class="inputContainer">
-          <textarea is="emby-textarea" id="FreeChannelPlaylists" name="FreeChannelPlaylists" rows="3"
-            label="M3U playlist URLs (one per line)"></textarea>
-          <div class="fieldDescription">Free channels from these playlists appear as an extra category in the list below. They stream directly from their own URL and never use your Xtream provider's connection. Leave empty to turn this off. Save, then reopen this page to see changes.</div>
+        <div class="fieldDescription">
+          Each category below appears in the channel selection list. A channel is listed when it comes from one of the
+          playlists, its playlist group matches one of the groups (if set) and its name contains one of the keywords (if set).
+          Free channels stream directly from their own URL, never use your Xtream provider's connection, and are shown with
+          [FREE] after their name. Remove every category to go back to the defaults. Save, then reopen this page to see changes.
         </div>
-        <div class="inputContainer">
-          <input is="emby-input" id="FreeChannelCategoryName" name="FreeChannelCategoryName" type="text" label="Category name" />
-        </div>
-        <div class="inputContainer">
-          <input is="emby-input" id="FreeChannelKeywords" name="FreeChannelKeywords" type="text"
-            label="Only channels whose name contains (comma separated, whole words)" />
-          <div class="fieldDescription">Leave empty to list every channel in the playlists.</div>
+        <div id="FreeCategories"></div>
+        <div>
+          <button is="emby-button" type="button" id="AddFreeCategory" class="raised emby-button">
+            <span>Add category</span>
+          </button>
         </div>
         <div class="sectionTitleContainer flex align-items-center">
           <h2 class="sectionTitle">Channel selection</h2>
