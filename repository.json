@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.45.0",
+        "changelog": "Guide (EPG) for free channels, filled by Refresh Guide: English from epg.kanya.io, Telugu/Tamil from epgshare01 India. Star Maa, ETV and Colors Tamil have no free guide.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.45/Jellyfin.Xtream-v0.9.45.zip",
+        "checksum": "0a29fd3036b217311a249507a5c7a645",
+        "timestamp": "2026-12-07T02:05:04Z"
+      },
+      {
         "version": "0.9.44.0",
         "changelog": "New FREE | TAMIL category. More English free channels (CNN, ABC/CBS/NBC News, Fox News, History, BBC News, Sky News, Bloomberg, ESPN, Comedy Central, MTV and more). Fix free channels failing in the browser (bufferAddCodecError) after v0.9.43.",
         "targetAbi": "10.11.0.0",
