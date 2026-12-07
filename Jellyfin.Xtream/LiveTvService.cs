@@ -47,7 +47,8 @@ namespace Jellyfin.Xtream;
 /// <param name="memoryCache">Instance of the <see cref="IMemoryCache"/> interface.</param>
 /// <param name="xtreamClient">Instance of the <see cref="IXtreamClient"/> interface.</param>
 /// <param name="freeChannels">Instance of the <see cref="FreeChannelService"/> class.</param>
-public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory httpClientFactory, ILogger<LiveTvService> logger, IMemoryCache memoryCache, IXtreamClient xtreamClient, FreeChannelService freeChannels) : ILiveTvService, ISupportsDirectStreamProvider
+/// <param name="freeGuide">Instance of the <see cref="FreeGuideService"/> class.</param>
+public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory httpClientFactory, ILogger<LiveTvService> logger, IMemoryCache memoryCache, IXtreamClient xtreamClient, FreeChannelService freeChannels, FreeGuideService freeGuide) : ILiveTvService, ISupportsDirectStreamProvider
 {
     private const string DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 
@@ -318,8 +319,27 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
         StreamService.FromGuid(guid, out int prefix, out int streamId, out int _, out int _);
         if (prefix == StreamService.FreeChannelPrefix)
         {
-            // Free playlists have no guide data.
-            return [];
+            FreeChannel? free = await freeChannels.FindAsync(streamId, cancellationToken).ConfigureAwait(false);
+            if (free is null)
+            {
+                return [];
+            }
+
+            IReadOnlyList<XmltvProgramme> programmes = await freeGuide.GetProgrammesAsync(free, startDateUtc, endDateUtc, cancellationToken).ConfigureAwait(false);
+            return programmes.Select(p => new ProgramInfo()
+            {
+                Id = $"xtream-free-{streamId}-{p.Start.Ticks}",
+                ChannelId = channelId,
+                StartDate = p.Start,
+                EndDate = p.End,
+                Name = p.Title,
+                Overview = p.Description,
+                Genres = p.Categories.ToList(),
+                IsNews = p.Categories.Any(c => c.Contains("news", StringComparison.OrdinalIgnoreCase)),
+                IsMovie = p.Categories.Any(c => c.Contains("movie", StringComparison.OrdinalIgnoreCase) || c.Contains("film", StringComparison.OrdinalIgnoreCase)),
+                IsSports = p.Categories.Any(c => c.Contains("sport", StringComparison.OrdinalIgnoreCase)),
+                IsKids = p.Categories.Any(c => c.Contains("kids", StringComparison.OrdinalIgnoreCase) || c.Contains("children", StringComparison.OrdinalIgnoreCase)),
+            }).ToList();
         }
 
         if (prefix != StreamService.LiveTvPrefix)

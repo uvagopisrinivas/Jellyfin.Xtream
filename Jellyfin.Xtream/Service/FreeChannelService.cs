@@ -360,7 +360,7 @@ public sealed class FreeChannelService(IHttpClientFactory httpClientFactory, ILo
                 && Uri.TryCreate(line, UriKind.Absolute, out Uri? uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
             {
-                yield return new FreeChannel(StableId(tvgId + "|" + name), name, line, string.IsNullOrWhiteSpace(logo) ? null : logo, headers, groups);
+                yield return new FreeChannel(StableId(tvgId + "|" + name), name, line, string.IsNullOrWhiteSpace(logo) ? null : logo, headers, groups, string.IsNullOrWhiteSpace(tvgId) ? null : tvgId);
             }
 
             name = null;

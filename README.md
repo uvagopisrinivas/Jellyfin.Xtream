@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.44"
+VERSION="0.9.45"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.45** - Guide (EPG) for free channels, filled by the normal Refresh Guide task. English channels use the epg.kanya.io US guide (matched by playlist tvg-id; about 450 channels, e.g. CNN, Fox News, ABC/NBC News, History, BBC News, Bloomberg, Animal Planet). Telugu and Tamil channels use the epgshare01 India guide (matched by name; e.g. TV9 Telugu, NTV, Sakshi, Sun Gemini, HMTV, Raj TV, Polimer, News18 Tamil Nadu, Star Sports Khel). Star Maa, ETV and Colors Tamil are not in any free guide. Each guide is downloaded once per refresh and kept for an hour.
 - **v0.9.44** - New free category `FREE | TAMIL` (iptv-org Tamil playlist; 85 of 110 channels working when checked). `FREE | ENGLISH` now also lists CNN, ABC News, CBS News, NBC News, Fox News, Fox Business, Fox Weather, Fox WNYW/KTTV and History channels, plus BBC News, Sky News, Bloomberg, CNBC, Al Jazeera English, DW, France 24, Euronews, Newsmax, Court TV, Law & Crime, Comedy Central, E!, Bravo, MTV, Paramount Network, SYFY, Hallmark, Top Gear, ESPN, ESPN 2, CBS Sports HQ, Food Network, BBC Earth/Food/Drama, PBS Nature, Smithsonian, Outdoor Channel and Nickelodeon (US feeds). Free channel keywords now also match names with brackets or punctuation. Fix free channels failing in the browser (`bufferAddCodecError`) after v0.9.43: Jellyfin reused a cached probe of the old lower quality; free channels now use a new media source id so each one is probed again once. Tick the new channels in Channel selection to show them.
 - **v0.9.43** - Faster free channel start: many free playlists list several qualities (e.g. 360p to 1080p) and FFmpeg opened all of them before playing (ETV Comedy: ~35 s to start, probe 13.8 s vs 3.4 s for one quality). When a free channel opens, the plugin now reads its playlist and hands Jellyfin only the best quality up to 1080p. Playlists with one quality, separate audio tracks, or that fail to load are used as before.
 - **v0.9.42** - Fix saving plugin settings failing with HTTP 500 (page kept spinning) after updating the plugin from the catalog. Jellyfin 12 restarts in the same process, so the previous plugin version stays loaded; the plugin looked up its "apply Live TV user access" task by name and found the old copy. It now queues the task by its own type and never fails the save because of it. Config pages now stop the spinner and show "Saving failed" when the server returns an error.

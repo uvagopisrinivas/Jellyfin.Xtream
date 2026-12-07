@@ -26,4 +26,5 @@ namespace Jellyfin.Xtream.Service;
 /// <param name="LogoUrl">The logo URL, if any.</param>
 /// <param name="Headers">HTTP headers required by the stream (user agent, referrer).</param>
 /// <param name="Groups">The playlist groups (group-title, split on ';'), e.g. "Kids".</param>
-public sealed record FreeChannel(int Id, string Name, string Url, string? LogoUrl, IReadOnlyDictionary<string, string> Headers, IReadOnlyList<string> Groups);
+/// <param name="TvgId">The playlist tvg-id (e.g. "CNN.us@SD"), used to find guide data.</param>
+public sealed record FreeChannel(int Id, string Name, string Url, string? LogoUrl, IReadOnlyDictionary<string, string> Headers, IReadOnlyList<string> Groups, string? TvgId = null);

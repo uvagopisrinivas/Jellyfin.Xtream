@@ -32,6 +32,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<IXtreamClient, XtreamClient>();
         serviceCollection.AddSingleton<Service.FreeChannelService>();
+        serviceCollection.AddSingleton<Service.FreeGuideService>();
         serviceCollection.AddSingleton<Service.ChannelAccessService>();
         serviceCollection.AddSingleton<MediaBrowser.Model.Tasks.IScheduledTask, Service.ChannelAccessTask>();
         serviceCollection.AddSingleton<ILiveTvService, LiveTvService>();
