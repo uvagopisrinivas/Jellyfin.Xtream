@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.48.0",
+        "changelog": "Channel access: All (provider, free and adult), Regular & free, Free (default for every user), Regular. Only All allows adult channels. Channel access table styled inside the page.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.48/Jellyfin.Xtream-v0.9.48.zip",
+        "checksum": "bc186f595d4246705921c11b0bb0f3c6",
+        "timestamp": "2026-12-08T21:00:03Z"
+      },
+      {
         "version": "0.9.47.0",
         "changelog": "Reverted the v0.9.46 episode image changes. TV overrides sort headers match the page style and show a sort icon on load. Live TV page lists the plugin tags with copy buttons.",
         "targetAbi": "10.11.0.0",
