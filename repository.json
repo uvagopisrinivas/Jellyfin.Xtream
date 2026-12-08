@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.47.0",
+        "changelog": "Reverted the v0.9.46 episode image changes. TV overrides sort headers match the page style and show a sort icon on load. Live TV page lists the plugin tags with copy buttons.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.47/Jellyfin.Xtream-v0.9.47.zip",
+        "checksum": "40bce094df172e6e6c9a2461f17f961e",
+        "timestamp": "2026-12-08T19:42:25Z"
+      },
+      {
         "version": "0.9.46.0",
         "changelog": "Admins follow the same Live TV access rule. Adult restriction tag added once to every user, new users included. TV overrides sort by Number/Name. Series folders and episodes get Thumb and Backdrop.",
         "targetAbi": "10.11.0.0",
