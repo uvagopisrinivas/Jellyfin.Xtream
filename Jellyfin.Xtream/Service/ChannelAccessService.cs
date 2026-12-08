@@ -1,4 +1,5 @@
 // Copyright (C) 2022  Kevin Jilissen
+// Copyright (C) 2026  Uva Gopi Srinivas Kondisetty
 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -81,6 +82,120 @@ public sealed class ChannelAccessService(IUserManager userManager, ILogger<Chann
     public static UserChannelAccess? GetEntry(User user) =>
         Plugin.Instance.Configuration.UserChannelAccess
             .FirstOrDefault(a => a is not null && Guid.TryParse(a.UserId, out Guid id) && id == user.Id);
+
+    /// <summary>
+    /// Reads the Channel access level from a user's blocked tags (the reverse of <see cref="Desired"/>).
+    /// </summary>
+    /// <param name="blockedTags">The user's blocked tags.</param>
+    /// <param name="restrictedTag">The adult restriction tag; empty when adult channels are not restricted.</param>
+    /// <returns>The level and whether adult channels are allowed, or null when the tags match no level.</returns>
+    public static (ChannelAccess Access, bool AllowAdult)? FromTags(string[]? blockedTags, string? restrictedTag)
+    {
+        string[] tags = blockedTags ?? [];
+        string restricted = (restrictedTag ?? string.Empty).Trim();
+        bool Has(string tag) => tags.Any(t => string.Equals(t?.Trim(), tag, StringComparison.OrdinalIgnoreCase));
+        bool regular = Has(RegularTag);
+        bool free = Has(FreeTag);
+        bool adultBlocked = restricted.Length == 0 || Has(restricted);
+        return (regular, free, adultBlocked) switch
+        {
+            (false, false, false) => (ChannelAccess.Both, true),
+            (false, false, true) => (ChannelAccess.Both, false),
+            (true, false, true) => (ChannelAccess.FreeOnly, false),
+            (false, true, true) => (ChannelAccess.RegularOnly, false),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Updates the user's Channel access setting to match their blocked tags, after an administrator changed the
+    /// tags in Parental Control. Saves the plugin settings without starting a guide or channel refresh.
+    /// Tags that match no level leave the setting unchanged; the next apply restores them.
+    /// </summary>
+    /// <param name="user">The user, with the tags just saved.</param>
+    /// <returns>A task that completes when the setting is saved.</returns>
+    public async Task SyncFromTagsAsync(User user)
+    {
+        await _lock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            PluginConfiguration config = Plugin.Instance.Configuration;
+            (ChannelAccess Access, bool AllowAdult)? fromTags = FromTags(user.GetPreference(PreferenceKind.BlockedTags), config.RestrictedTag);
+            if (fromTags is not { } wanted)
+            {
+                logger.LogWarning(
+                    "Blocked tags of {User} match no Live TV access level; keeping the current setting. The tags are restored at the next apply.",
+                    user.Username);
+                return;
+            }
+
+            ChannelAccess current = GetAccess(user);
+            bool currentAdult = current == ChannelAccess.Both && GetEntry(user)?.AllowAdult == true;
+            if (current == wanted.Access && currentAdult == wanted.AllowAdult)
+            {
+                return;
+            }
+
+            // Change the settings in place: the same object keeps the channel cache key, so nothing is re-fetched.
+            foreach (UserChannelAccess stale in config.UserChannelAccess
+                .Where(a => a is null || (Guid.TryParse(a.UserId, out Guid id) && id == user.Id))
+                .ToList())
+            {
+                config.UserChannelAccess.Remove(stale);
+            }
+
+            if (wanted.Access != ChannelAccess.FreeOnly)
+            {
+                config.UserChannelAccess.Add(new UserChannelAccess
+                {
+                    UserId = user.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                    Access = wanted.Access,
+                    AllowAdult = wanted.AllowAdult,
+                });
+            }
+
+            Plugin.Instance.SaveConfiguration();
+            logger.LogInformation(
+                "Live TV access for {User} changed to {Access}{Adult} from Parental Control.",
+                user.Username,
+                wanted.Access,
+                wanted.AllowAdult ? " with adult channels" : string.Empty);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Sets one user's blocked tags to match their configured access, on the given user object.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>A task that completes when the user is saved.</returns>
+    public async Task ApplyToUserAsync(User user)
+    {
+        await _lock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            string restrictedTag = (Plugin.Instance.Configuration.RestrictedTag ?? string.Empty).Trim();
+            ChannelAccess access = GetAccess(user);
+            bool allowAdult = access == ChannelAccess.Both && GetEntry(user)?.AllowAdult == true;
+            string[] current = user.GetPreference(PreferenceKind.BlockedTags);
+            string[] wanted = Desired(current, access, allowAdult, restrictedTag);
+            if (current.SequenceEqual(wanted, StringComparer.Ordinal))
+            {
+                return;
+            }
+
+            user.SetPreference(PreferenceKind.BlockedTags, wanted);
+            await userManager.UpdateUserAsync(user).ConfigureAwait(false);
+            logger.LogInformation("Live TV access for new user {User} set to {Access}.", user.Username, access);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
 
     /// <summary>
     /// Updates every user's blocked tags to match their configured access.

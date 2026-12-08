@@ -7,8 +7,8 @@
           <h2 class="sectionTitle">Channel access</h2>
         </div>
         <div class="fieldDescription">
-          Every user, administrators included, gets Free by default. Add users to choose: All (provider, free and adult channels), Regular &amp; free, Free, or Regular. Only All includes adult channels. Click Save to apply.
-          </div>
+          Everyone gets <b>Free</b> unless listed here. Only <b>All</b> includes adult channels.
+        </div>
         <table class="access-table">
           <thead>
             <tr>
@@ -20,11 +20,11 @@
           <tbody id="UserAccess">
           </tbody>
         </table>
-        <div id="UserAccessEmpty" class="fieldDescription">No users added. Everyone gets Free.</div>
+        <div id="UserAccessEmpty" class="fieldDescription">No users listed.</div>
         <div class="access-add">
           <div class="inputContainer">
             <input is="emby-input" id="UserSearch" type="text" list="UserNames" autocomplete="off"
-              label="Add user (type to search)" />
+              label="Add user" />
             <datalist id="UserNames"></datalist>
           </div>
           <button is="emby-button" type="button" id="AddUser" class="raised emby-button">
@@ -45,15 +45,14 @@
         </div>
         <div class="inputContainer">
           <input is="emby-input" id="RestrictedCategories" name="RestrictedCategories" type="text"
-            label="Restricted category names (comma separated)" />
-          <div class="fieldDescription">Channels in these categories get the tag below. Only users set to All in Channel access can watch them; the plugin keeps this tag on every other user.
-          </div>
+            label="Adult categories (comma separated)" />
+          <div class="fieldDescription">Only users set to All can watch these.</div>
         </div>
         <div class="inputContainer">
           <input is="emby-input" id="RestrictedTag" name="RestrictedTag" type="text" label="Restriction tag" />
         </div>
         <div class="fieldDescription">
-          Tags used by this plugin (click to copy, then paste in Users &gt; Parental Control &gt; Block items with tags):
+          Plugin tags (click to copy):
           <span id="PluginTags"></span>
         </div>
         <div class="sectionTitleContainer flex align-items-center">

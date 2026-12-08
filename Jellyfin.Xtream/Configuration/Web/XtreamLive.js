@@ -47,7 +47,39 @@ export default function (view) {
     const userTable = view.querySelector('#UserAccess');
     const cellStyle = { padding: '0.35em 1em 0.35em 0', borderTop: '1px solid rgba(255, 255, 255, 0.1)', verticalAlign: 'middle' };
     Object.assign(userTable.parentElement.style, { borderCollapse: 'collapse', width: '100%', marginBottom: '0.5em' });
-    userTable.parentElement.querySelectorAll('th').forEach((th, i) => {
+    // Scroll box around the table; the header stays in place while scrolling.
+    const tableEl = userTable.parentElement;
+    let scrollBox = tableEl.parentElement;
+    if (!scrollBox.dataset.accessScroll) {
+      scrollBox = document.createElement('div');
+      scrollBox.dataset.accessScroll = '1';
+      tableEl.parentElement.insertBefore(scrollBox, tableEl);
+      scrollBox.appendChild(tableEl);
+    }
+    Object.assign(scrollBox.style, {
+      overflowY: 'auto', scrollbarWidth: 'thin', scrollbarColor: '#555 transparent', marginBottom: '0.5em',
+    });
+    // Opaque header background for scrolling: the nearest painted background (Jellyfin paints an inner element).
+    const isPainted = (c) => c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
+    let pageBackground = '#101010';
+    for (let el = scrollBox; el; el = el.parentElement) {
+      const bg = getComputedStyle(el).backgroundColor;
+      if (isPainted(bg)) {
+        pageBackground = bg;
+        break;
+      }
+    }
+    const maxRows = 5;
+    const fitScroll = () => {
+      const rowsShown = [...userTable.children].slice(0, maxRows);
+      const header = tableEl.querySelector('thead');
+      const measured = (header ? header.offsetHeight : 0) + rowsShown.reduce((h, r) => h + r.offsetHeight, 0);
+      scrollBox.style.maxHeight = userTable.children.length > maxRows
+        ? (measured > 0 ? `${measured}px` : '18em')
+        : 'none';
+    };
+    tableEl.querySelectorAll('th').forEach((th, i) => {
+      Object.assign(th.style, { position: 'sticky', top: '0', zIndex: '1', background: pageBackground });
       Object.assign(th.style, { textAlign: 'left', padding: '0.5em 1em 0.5em 0', width: i === 0 ? '100%' : 'auto' });
     });
     const empty = view.querySelector('#UserAccessEmpty');
@@ -68,7 +100,7 @@ export default function (view) {
     const renderSelected = () => {
       userTable.innerHTML = '';
       empty.style.display = selected.length ? 'none' : '';
-      userTable.parentElement.style.display = selected.length ? '' : 'none';
+      scrollBox.style.display = selected.length ? '' : 'none';
       selected
         .sort((a, b) => nameOf(a.UserId).localeCompare(nameOf(b.UserId)))
         .forEach((entry) => {
@@ -114,6 +146,7 @@ export default function (view) {
           tr.appendChild(td);
           userTable.appendChild(tr);
         });
+      fitScroll();
     };
     const addUser = () => {
       const term = search.value.trim().toLowerCase();

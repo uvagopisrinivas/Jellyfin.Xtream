@@ -1,4 +1,5 @@
 // Copyright (C) 2022  Kevin Jilissen
+// Copyright (C) 2026  Uva Gopi Srinivas Kondisetty
 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -35,6 +36,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Service.FreeGuideService>();
         serviceCollection.AddSingleton<Service.ChannelAccessService>();
         serviceCollection.AddScoped<MediaBrowser.Controller.Events.IEventConsumer<Jellyfin.Data.Events.Users.UserCreatedEventArgs>, Service.UserCreatedConsumer>();
+        serviceCollection.AddScoped<MediaBrowser.Controller.Events.IEventConsumer<Jellyfin.Data.Events.Users.UserUpdatedEventArgs>, Service.UserUpdatedConsumer>();
         serviceCollection.AddSingleton<MediaBrowser.Model.Tasks.IScheduledTask, Service.ChannelAccessTask>();
         serviceCollection.AddSingleton<ILiveTvService, LiveTvService>();
         serviceCollection.AddSingleton<IChannel, CatchupChannel>();

@@ -5,7 +5,7 @@
 ![Dynamic YAML Badge](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fuvagopisrinivas%2FJellyfin.Xtream%2Frefs%2Fheads%2Fmaster%2Fbuild.yaml&query=targetAbi&label=Jellyfin%20ABI)
 ![Dynamic YAML Badge](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fuvagopisrinivas%2FJellyfin.Xtream%2Frefs%2Fheads%2Fmaster%2Fbuild.yaml&query=framework&label=.NET%20framework)
 
-> **Note:** This is a fork with bug fixes for series episodes disappearing and VOD duration tracking issues. Original project by [Kevinjil](https://github.com/Kevinjil/Jellyfin.Xtream).
+> **Author and maintainer:** [Uva Gopi Srinivas Kondisetty](https://github.com/uvagopisrinivas). Most of the plugin has been rewritten here: Jellyfin 12 support, live TV auto-reconnect, free channels with guide data, per-user channel access and more. Based on the original [Jellyfin.Xtream](https://github.com/Kevinjil/Jellyfin.Xtream) by Kevin Jilissen.
 
 The Jellyfin.Xtream plugin can be used to integrate the content provided by an [Xtream-compatible API](https://xtream-ui.org/api-xtreamui-xtreamcode/) in your [Jellyfin](https://jellyfin.org/) instance.
 
@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.48"
+VERSION="0.9.49"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.49** - New users get their Live TV tags (Free by default: `xtream-regular` and `xtream-restricted` blocked) immediately when they are created, instead of about 30 seconds later, so Parental Control shows them right away. A second run 30 seconds later remains as a safety net. Channel access table scrolls after 5 users; shorter page text. Copyright line for Uva Gopi Srinivas Kondisetty added to all source files; README names him as author and maintainer. Two-way sync: changing a user's tags in Users > Parental Control now updates their Channel access setting straight away (no tags = All, `xtream-restricted` = Regular & free, + `xtream-regular` = Free, + `xtream-free` = Regular); other combinations leave the setting unchanged and are restored at the next apply.
 - **v0.9.48** - Channel access dropdown: All (provider, free and adult channels), Regular & free, Free, Regular. Default for every user, administrators included, is Free. Only All allows adult channels: the plugin now keeps the adult restriction tag (`xtream-restricted`) on every user not set to All, and removes it from users set to All (removing the tag by hand no longer sticks; use the dropdown). "All" is stored as Regular & free plus an adult flag, so older plugin versions can still read the settings. The Channel access table and dropdowns are styled inside the page, so an old cached stylesheet no longer leaves browser-default controls.
 - **v0.9.47** - Reverted the v0.9.46 episode image changes: episodes again use their own still, else the series cover, as Primary only, and the Thumb/Backdrop image provider is removed (Thumb and Backdrop images already saved by v0.9.46 stay until deleted or replaced by a refresh). TV overrides: sort headers now match the page style and show a sort icon on load. Live TV page lists the plugin's tags with copy buttons, for adding them in Parental Control.
 - **v0.9.46** - Administrators now follow the same Live TV access rule as everyone else (Free only unless added to the Channel access table). The adult restriction tag (`xtream-restricted`) is added once to every user, including new users (30 s after creation); remove it in Users > Parental Control to allow adult channels, and it is not added back. TV overrides page: click Number or Name to sort (uses the override value when set). Xtream series folders and episodes now also get a Thumb and a Backdrop when Jellyfin refreshes them: the episode still when there is one, otherwise the series backdrop, otherwise the series cover (one `get_series_info` call per series per hour). Episodes with an empty `movie_image` now fall back to the series cover for Primary.
@@ -488,9 +489,12 @@ docker start jellyfin
 ## Support & Contributing
 
 - **Issues**: [GitHub Issues](https://github.com/uvagopisrinivas/Jellyfin.Xtream/issues)
-- **Original Project**: [Kevinjil/Jellyfin.Xtream](https://github.com/Kevinjil/Jellyfin.Xtream)
+- **Maintainer**: [uvagopisrinivas](https://github.com/uvagopisrinivas)
+- **Based on**: [Kevinjil/Jellyfin.Xtream](https://github.com/Kevinjil/Jellyfin.Xtream) by Kevin Jilissen
 - **Pull Requests**: Contributions welcome!
 
 ## License
+
+Copyright (C) 2026 Uva Gopi Srinivas Kondisetty. Based on work copyright (C) 2022 Kevin Jilissen.
 
 This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
