@@ -34,6 +34,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Service.FreeChannelService>();
         serviceCollection.AddSingleton<Service.FreeGuideService>();
         serviceCollection.AddSingleton<Service.ChannelAccessService>();
+        serviceCollection.AddScoped<MediaBrowser.Controller.Events.IEventConsumer<Jellyfin.Data.Events.Users.UserCreatedEventArgs>, Service.UserCreatedConsumer>();
         serviceCollection.AddSingleton<MediaBrowser.Model.Tasks.IScheduledTask, Service.ChannelAccessTask>();
         serviceCollection.AddSingleton<ILiveTvService, LiveTvService>();
         serviceCollection.AddSingleton<IChannel, CatchupChannel>();

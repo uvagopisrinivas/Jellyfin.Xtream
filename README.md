@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.45"
+VERSION="0.9.46"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.46** - Administrators now follow the same Live TV access rule as everyone else (Free only unless added to the Channel access table). The adult restriction tag (`xtream-restricted`) is added once to every user, including new users (30 s after creation); remove it in Users > Parental Control to allow adult channels, and it is not added back. TV overrides page: click Number or Name to sort (uses the override value when set). Xtream series folders and episodes now also get a Thumb and a Backdrop when Jellyfin refreshes them: the episode still when there is one, otherwise the series backdrop, otherwise the series cover (one `get_series_info` call per series per hour). Episodes with an empty `movie_image` now fall back to the series cover for Primary.
 - **v0.9.45** - Guide (EPG) for free channels, filled by the normal Refresh Guide task. English channels use the epg.kanya.io US guide (matched by playlist tvg-id; about 450 channels, e.g. CNN, Fox News, ABC/NBC News, History, BBC News, Bloomberg, Animal Planet). Telugu and Tamil channels use the epgshare01 India guide (matched by name; e.g. TV9 Telugu, NTV, Sakshi, Sun Gemini, HMTV, Raj TV, Polimer, News18 Tamil Nadu, Star Sports Khel). Star Maa, ETV and Colors Tamil are not in any free guide. Each guide is downloaded once per refresh and kept for an hour.
 - **v0.9.44** - New free category `FREE | TAMIL` (iptv-org Tamil playlist; 85 of 110 channels working when checked). `FREE | ENGLISH` now also lists CNN, ABC News, CBS News, NBC News, Fox News, Fox Business, Fox Weather, Fox WNYW/KTTV and History channels, plus BBC News, Sky News, Bloomberg, CNBC, Al Jazeera English, DW, France 24, Euronews, Newsmax, Court TV, Law & Crime, Comedy Central, E!, Bravo, MTV, Paramount Network, SYFY, Hallmark, Top Gear, ESPN, ESPN 2, CBS Sports HQ, Food Network, BBC Earth/Food/Drama, PBS Nature, Smithsonian, Outdoor Channel and Nickelodeon (US feeds). Free channel keywords now also match names with brackets or punctuation. Fix free channels failing in the browser (`bufferAddCodecError`) after v0.9.43: Jellyfin reused a cached probe of the old lower quality; free channels now use a new media source id so each one is probed again once. Tick the new channels in Channel selection to show them.
 - **v0.9.43** - Faster free channel start: many free playlists list several qualities (e.g. 360p to 1080p) and FFmpeg opened all of them before playing (ETV Comedy: ~35 s to start, probe 13.8 s vs 3.4 s for one quality). When a free channel opens, the plugin now reads its playlist and hands Jellyfin only the best quality up to 1080p. Playlists with one quality, separate audio tracks, or that fail to load are used as before.

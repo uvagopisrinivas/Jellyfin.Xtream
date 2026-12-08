@@ -57,14 +57,47 @@ export default function (view) {
     Promise.all([
       getConfig.then((config) => config.LiveTvOverrides),
       Xtream.fetchJson('Xtream/LiveTv'),
-    ]).then(([data, channels]) => {
+    ]).then(([saved, channels]) => {
+      const data = saved ?? {};
       table.innerHTML = '';
+      const rows = [];
       for (const channel of channels) {
         data[channel.Id] ??= {};
         const row = createChannelRow(channel, data[channel.Id]);
+        rows.push({ row, channel, overrides: data[channel.Id] });
         table.appendChild(row);
       }
       Dashboard.hideLoadingMsg();
+
+      // Sort by the value shown: the override when one is set, otherwise the original.
+      const headers = view.querySelectorAll('.sort-header');
+      let sortKey = null;
+      let ascending = true;
+      const value = (r, key) => r.overrides[key] ?? r.channel[key];
+      const byName = (a, b) => String(value(a, 'Name') ?? '').localeCompare(String(value(b, 'Name') ?? ''), undefined, { sensitivity: 'base', numeric: true });
+      // Missing or non-numeric numbers sort last (Number(null) would be 0).
+      const numberOf = (r) => {
+        const v = value(r, 'Number');
+        const n = v === null || v === undefined || v === '' ? NaN : Number(v);
+        return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER;
+      };
+      const byNumber = (a, b) => (numberOf(a) - numberOf(b)) || byName(a, b);
+      headers.forEach((header) => {
+        header.querySelector('.sort-arrow').textContent = '';
+        header.onclick = () => {
+          const key = header.dataset.sort;
+          ascending = sortKey === key ? !ascending : true;
+          sortKey = key;
+          const sorted = [...rows].sort(key === 'Number' ? byNumber : byName);
+          if (!ascending) {
+            sorted.reverse();
+          }
+          sorted.forEach((r) => table.appendChild(r.row));
+          headers.forEach((h) => {
+            h.querySelector('.sort-arrow').textContent = h === header ? (ascending ? '\u25B2' : '\u25BC') : '';
+          });
+        };
+      });
 
       view.querySelector('#XtreamLiveOverridesForm').onsubmit = (e) => {
         Dashboard.showLoadingMsg();

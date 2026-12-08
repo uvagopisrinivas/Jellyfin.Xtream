@@ -80,3 +80,18 @@
 .access-add .emby-button {
   margin: 0;
 }
+.sort-header {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0;
+}
+.sort-header:hover {
+  text-decoration: underline;
+}
+.sort-arrow {
+  font-size: 0.8em;
+}

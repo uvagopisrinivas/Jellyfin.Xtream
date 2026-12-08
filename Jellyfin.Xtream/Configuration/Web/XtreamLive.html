@@ -7,7 +7,7 @@
           <h2 class="sectionTitle">Channel access</h2>
         </div>
         <div class="fieldDescription">
-          Administrators get both; all other users get [FREE] channels only. Add users below to give them provider channels (Regular only) or both.
+          All users, administrators included, get [FREE] channels only. Add users below to give them provider channels (Regular only) or both.
           Adult restrictions below still apply. Click Save to apply.
         </div>
         <table class="access-table">
@@ -21,7 +21,7 @@
           <tbody id="UserAccess">
           </tbody>
         </table>
-        <div id="UserAccessEmpty" class="fieldDescription">No users added. Only administrators can watch provider channels.</div>
+        <div id="UserAccessEmpty" class="fieldDescription">No users added. Nobody can watch provider channels.</div>
         <div class="access-add">
           <div class="inputContainer">
             <input is="emby-input" id="UserSearch" type="text" list="UserNames" autocomplete="off"
@@ -47,7 +47,7 @@
         <div class="inputContainer">
           <input is="emby-input" id="RestrictedCategories" name="RestrictedCategories" type="text"
             label="Restricted category names (comma separated)" />
-          <div class="fieldDescription">Channels in these categories get the tag below. Block that tag per user in Users &gt; Parental Control.</div>
+          <div class="fieldDescription">Channels in these categories get the tag below. Every user, new users too, gets this tag once (blocked). To allow adult channels for a user, remove the tag in Users &gt; Parental Control; it is not added back.</div>
         </div>
         <div class="inputContainer">
           <input is="emby-input" id="RestrictedTag" name="RestrictedTag" type="text" label="Restriction tag" />
