@@ -29,4 +29,11 @@ public class UserChannelAccess
     /// Gets or sets which channels the user can watch.
     /// </summary>
     public ChannelAccess Access { get; set; } = ChannelAccess.Both;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the user can also watch adult (restricted) channels.
+    /// Only used with <see cref="ChannelAccess.Both"/>; shown as "All" on the Live TV page.
+    /// Older plugin versions ignore this setting.
+    /// </summary>
+    public bool AllowAdult { get; set; }
 }

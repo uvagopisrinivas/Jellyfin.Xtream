@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.47"
+VERSION="0.9.48"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.48** - Channel access dropdown: All (provider, free and adult channels), Regular & free, Free, Regular. Default for every user, administrators included, is Free. Only All allows adult channels: the plugin now keeps the adult restriction tag (`xtream-restricted`) on every user not set to All, and removes it from users set to All (removing the tag by hand no longer sticks; use the dropdown). "All" is stored as Regular & free plus an adult flag, so older plugin versions can still read the settings. The Channel access table and dropdowns are styled inside the page, so an old cached stylesheet no longer leaves browser-default controls.
 - **v0.9.47** - Reverted the v0.9.46 episode image changes: episodes again use their own still, else the series cover, as Primary only, and the Thumb/Backdrop image provider is removed (Thumb and Backdrop images already saved by v0.9.46 stay until deleted or replaced by a refresh). TV overrides: sort headers now match the page style and show a sort icon on load. Live TV page lists the plugin's tags with copy buttons, for adding them in Parental Control.
 - **v0.9.46** - Administrators now follow the same Live TV access rule as everyone else (Free only unless added to the Channel access table). The adult restriction tag (`xtream-restricted`) is added once to every user, including new users (30 s after creation); remove it in Users > Parental Control to allow adult channels, and it is not added back. TV overrides page: click Number or Name to sort (uses the override value when set). Xtream series folders and episodes now also get a Thumb and a Backdrop when Jellyfin refreshes them: the episode still when there is one, otherwise the series backdrop, otherwise the series cover (one `get_series_info` call per series per hour). Episodes with an empty `movie_image` now fall back to the series cover for Primary.
 - **v0.9.45** - Guide (EPG) for free channels, filled by the normal Refresh Guide task. English channels use the epg.kanya.io US guide (matched by playlist tvg-id; about 450 channels, e.g. CNN, Fox News, ABC/NBC News, History, BBC News, Bloomberg, Animal Planet). Telugu and Tamil channels use the epgshare01 India guide (matched by name; e.g. TV9 Telugu, NTV, Sakshi, Sun Gemini, HMTV, Raj TV, Polimer, News18 Tamil Nadu, Star Sports Khel). Star Maa, ETV and Colors Tamil are not in any free guide. Each guide is downloaded once per refresh and kept for an hour.

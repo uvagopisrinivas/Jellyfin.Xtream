@@ -31,9 +31,8 @@ namespace Jellyfin.Xtream.Service;
 
 /// <summary>
 /// Applies the per-user Live TV channel access (both, regular only, free only) as Jellyfin blocked tags.
-/// Only the two tags owned by this class are kept in sync; every other blocked tag a user has is left unchanged.
-/// The adult restriction tag is added once to every user the first time the plugin sees them (new users too);
-/// after that it is never added again, so an administrator can remove it from a user to allow adult channels.
+/// The regular, free and adult restriction tags are kept in sync with each user's access level (default
+/// Free only); every other blocked tag a user has is left unchanged. Only "All" allows adult channels.
 /// </summary>
 /// <param name="userManager">Instance of the <see cref="IUserManager"/> interface.</param>
 /// <param name="logger">Instance of the <see cref="ILogger"/> interface.</param>
@@ -50,9 +49,6 @@ public sealed class ChannelAccessService(IUserManager userManager, ILogger<Chann
     public const string FreeTag = "xtream-free";
 
     private readonly SemaphoreSlim _lock = new(1, 1);
-
-    private static string RestrictedSeenPath =>
-        System.IO.Path.Combine(Plugin.Instance.DataFolderPath, "restricted-tag-users.txt");
 
     /// <summary>
     /// Gets all Jellyfin users. Works on Jellyfin 10.11 (Users property) and 12.x (GetUsers method):
@@ -75,12 +71,16 @@ public sealed class ChannelAccessService(IUserManager userManager, ILogger<Chann
     /// </summary>
     /// <param name="user">The user.</param>
     /// <returns>The access.</returns>
-    public static ChannelAccess GetAccess(User user)
-    {
-        UserChannelAccess? entry = Plugin.Instance.Configuration.UserChannelAccess
-            .FirstOrDefault(a => Guid.TryParse(a.UserId, out Guid id) && id == user.Id);
-        return entry?.Access ?? ChannelAccess.FreeOnly;
-    }
+    public static ChannelAccess GetAccess(User user) => GetEntry(user)?.Access ?? ChannelAccess.FreeOnly;
+
+    /// <summary>
+    /// Gets the configured entry for a user.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The entry, or null when the user has none.</returns>
+    public static UserChannelAccess? GetEntry(User user) =>
+        Plugin.Instance.Configuration.UserChannelAccess
+            .FirstOrDefault(a => a is not null && Guid.TryParse(a.UserId, out Guid id) && id == user.Id);
 
     /// <summary>
     /// Updates every user's blocked tags to match their configured access.
@@ -94,43 +94,22 @@ public sealed class ChannelAccessService(IUserManager userManager, ILogger<Chann
         {
             int changed = 0;
             string restrictedTag = (Plugin.Instance.Configuration.RestrictedTag ?? string.Empty).Trim();
-            // Null when the file cannot be read: then skip the restriction tag this run (we cannot tell new users
-            // from users whose tag was removed on purpose) but still apply channel access.
-            HashSet<string>? seen = LoadRestrictedSeen();
-            bool seenChanged = false;
             foreach (User user in GetUsers())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ChannelAccess access = GetAccess(user);
+                bool allowAdult = access == ChannelAccess.Both && GetEntry(user)?.AllowAdult == true;
                 string[] current = user.GetPreference(PreferenceKind.BlockedTags);
-                string[] wanted = Desired(current, access);
-                string seenKey = restrictedTag + "|" + user.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture);
-                bool addRestricted = seen is not null && restrictedTag.Length > 0 && !seen.Contains(seenKey);
-                if (addRestricted && !wanted.Contains(restrictedTag, StringComparer.OrdinalIgnoreCase))
+                string[] wanted = Desired(current, access, allowAdult, restrictedTag);
+                if (current.SequenceEqual(wanted, StringComparer.Ordinal))
                 {
-                    wanted = [.. wanted, restrictedTag];
+                    continue;
                 }
 
-                if (!current.SequenceEqual(wanted, StringComparer.Ordinal))
-                {
-                    user.SetPreference(PreferenceKind.BlockedTags, wanted);
-                    await userManager.UpdateUserAsync(user).ConfigureAwait(false);
-                    changed++;
-                    logger.LogInformation("Live TV access for {User} set to {Access}.", user.Username, access);
-                }
-
-                if (addRestricted)
-                {
-                    // Remember the user so the tag is never added again (it may be removed on purpose).
-                    seen!.Add(seenKey);
-                    seenChanged = true;
-                    logger.LogInformation("Adult restriction tag {Tag} set for {User}.", restrictedTag, user.Username);
-                }
-            }
-
-            if (seenChanged && seen is not null)
-            {
-                SaveRestrictedSeen(seen);
+                user.SetPreference(PreferenceKind.BlockedTags, wanted);
+                await userManager.UpdateUserAsync(user).ConfigureAwait(false);
+                changed++;
+                logger.LogInformation("Live TV access for {User} set to {Access}{Adult}.", user.Username, access, allowAdult ? " with adult channels" : string.Empty);
             }
 
             if (changed > 0)
@@ -147,48 +126,25 @@ public sealed class ChannelAccessService(IUserManager userManager, ILogger<Chann
     /// <inheritdoc />
     public void Dispose() => _lock.Dispose();
 
-    private HashSet<string>? LoadRestrictedSeen()
-    {
-        try
-        {
-            return System.IO.File.Exists(RestrictedSeenPath)
-                ? System.IO.File.ReadAllLines(RestrictedSeenPath).Where(l => l.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase)
-                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Could not read {Path}; adult restriction tags are skipped this run", RestrictedSeenPath);
-            return null;
-        }
-    }
-
-    private void SaveRestrictedSeen(HashSet<string> seen)
-    {
-        try
-        {
-            System.IO.Directory.CreateDirectory(Plugin.Instance.DataFolderPath);
-            string temp = RestrictedSeenPath + ".tmp";
-            System.IO.File.WriteAllLines(temp, seen.Order(StringComparer.OrdinalIgnoreCase));
-            System.IO.File.Move(temp, RestrictedSeenPath, overwrite: true);
-        }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Could not write {Path}", RestrictedSeenPath);
-        }
-    }
-
     /// <summary>
-    /// Computes the blocked tags for an access level: other tags are kept, only the two owned tags change.
+    /// Computes the blocked tags for an access level. Other tags are kept; only the regular, free and adult
+    /// restriction tags are set. Adult channels are blocked unless the level is "All"
+    /// (<see cref="ChannelAccess.Both"/> with <paramref name="allowAdult"/>).
     /// </summary>
     /// <param name="current">The user's current blocked tags.</param>
     /// <param name="access">The access level.</param>
+    /// <param name="allowAdult">Whether adult channels are allowed (only with <see cref="ChannelAccess.Both"/>).</param>
+    /// <param name="restrictedTag">The adult restriction tag; empty to leave it alone.</param>
     /// <returns>The blocked tags the user should have.</returns>
-    public static string[] Desired(string[] current, ChannelAccess access)
+    public static string[] Desired(string[] current, ChannelAccess access, bool allowAdult, string? restrictedTag)
     {
-        List<string> tags = current
-            .Where(t => !string.Equals(t, RegularTag, StringComparison.OrdinalIgnoreCase)
-                     && !string.Equals(t, FreeTag, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        string restricted = (restrictedTag ?? string.Empty).Trim();
+        bool Owned(string t) =>
+            string.Equals(t, RegularTag, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(t, FreeTag, StringComparison.OrdinalIgnoreCase)
+            || (restricted.Length > 0 && string.Equals(t, restricted, StringComparison.OrdinalIgnoreCase));
+
+        List<string> tags = (current ?? []).Where(t => !Owned(t)).ToList();
         switch (access)
         {
             case ChannelAccess.RegularOnly:
@@ -197,6 +153,11 @@ public sealed class ChannelAccessService(IUserManager userManager, ILogger<Chann
             case ChannelAccess.FreeOnly:
                 tags.Add(RegularTag);
                 break;
+        }
+
+        if (!(allowAdult && access == ChannelAccess.Both) && restricted.Length > 0)
+        {
+            tags.Add(restricted);
         }
 
         return tags.ToArray();

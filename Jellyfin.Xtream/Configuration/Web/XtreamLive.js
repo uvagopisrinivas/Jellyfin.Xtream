@@ -42,9 +42,14 @@ export default function (view) {
       restrictedTag.value = config.RestrictedTag ?? '';
     });
 
-    // Everyone gets free channels only; users listed here get Regular only or Both.
-    const accessLabels = { RegularOnly: 'Regular only', Both: 'Both' };
+    // Default for everyone: Free. Only "All" allows adult channels.
+    const accessLabels = { All: 'All', Both: 'Regular & free', FreeOnly: 'Free', RegularOnly: 'Regular' };
     const userTable = view.querySelector('#UserAccess');
+    const cellStyle = { padding: '0.35em 1em 0.35em 0', borderTop: '1px solid rgba(255, 255, 255, 0.1)', verticalAlign: 'middle' };
+    Object.assign(userTable.parentElement.style, { borderCollapse: 'collapse', width: '100%', marginBottom: '0.5em' });
+    userTable.parentElement.querySelectorAll('th').forEach((th, i) => {
+      Object.assign(th.style, { textAlign: 'left', padding: '0.5em 1em 0.5em 0', width: i === 0 ? '100%' : 'auto' });
+    });
     const empty = view.querySelector('#UserAccessEmpty');
     const search = view.querySelector('#UserSearch');
     const names = view.querySelector('#UserNames');
@@ -70,10 +75,16 @@ export default function (view) {
           const tr = document.createElement('tr');
           let td = document.createElement('td');
           td.textContent = nameOf(entry.UserId);
+          Object.assign(td.style, cellStyle, { whiteSpace: 'nowrap' });
           tr.appendChild(td);
           td = document.createElement('td');
+          Object.assign(td.style, cellStyle);
           const select = document.createElement('select');
           select.className = 'access-select';
+          Object.assign(select.style, {
+            minWidth: '12em', padding: '0.5em 0.7em', fontSize: 'inherit', fontFamily: 'inherit',
+            background: '#292929', color: 'inherit', border: '1px solid #444', borderRadius: '0.2em', cursor: 'pointer',
+          });
           for (const [value, label] of Object.entries(accessLabels)) {
             const opt = document.createElement('option');
             opt.value = value;
@@ -89,6 +100,7 @@ export default function (view) {
           remove.type = 'button';
           remove.title = 'Remove';
           remove.className = 'paper-icon-button-light';
+          Object.assign(td.style, cellStyle, { width: '0', textAlign: 'right' });
           const icon = document.createElement('span');
           icon.className = 'material-icons delete';
           icon.setAttribute('aria-hidden', 'true');
@@ -119,7 +131,7 @@ export default function (view) {
         search.value = '';
         return;
       }
-      selected.push({ UserId: user.UserId, Access: 'RegularOnly' });
+      selected.push({ UserId: user.UserId, Access: 'Both' });
       search.value = '';
       renderSelected();
       renderPicker();
@@ -137,7 +149,7 @@ export default function (view) {
       const known = new Set(users.map((u) => u.UserId));
       const norm = (id) => (id || '').replace(/-/g, '').toLowerCase();
       selected = (config.UserChannelAccess || [])
-        .map((e) => ({ UserId: norm(e.UserId), Access: e.Access }))
+        .map((e) => ({ UserId: norm(e.UserId), Access: e.Access === 'Both' && e.AllowAdult ? 'All' : e.Access }))
         .filter((e) => known.has(e.UserId) && accessLabels[e.Access]);
       renderPicker();
       renderSelected();
@@ -161,7 +173,10 @@ export default function (view) {
           config.IsCatchupVisible = visible.checked;
           config.RestrictedLiveTvCategories = restrictedCategories.value;
           config.RestrictedTag = restrictedTag.value;
-          config.UserChannelAccess = selected.map((e) => ({ UserId: e.UserId, Access: e.Access }));
+          // "All" is stored as Both + AllowAdult, which older plugin versions can still read.
+          config.UserChannelAccess = selected.map((e) => e.Access === 'All'
+            ? { UserId: e.UserId, Access: 'Both', AllowAdult: true }
+            : { UserId: e.UserId, Access: e.Access, AllowAdult: false });
           config.LiveTv = data;
           return ApiClient.updatePluginConfiguration(pluginId, config).then((result) => {
             Dashboard.processPluginConfigurationUpdateResult(result);

@@ -16,22 +16,24 @@
 namespace Jellyfin.Xtream.Configuration;
 
 /// <summary>
-/// Which Live TV channels a user can watch.
+/// Which Live TV channels a user can watch. "All" in the UI is <see cref="Both"/> with
+/// <see cref="UserChannelAccess.AllowAdult"/>; it is not a value here, because a plugin version that does not
+/// know a value fails to read the configuration file and Jellyfin then resets every plugin setting.
 /// </summary>
 public enum ChannelAccess
 {
     /// <summary>
-    /// Provider channels and free channels.
+    /// Provider channels and free channels, without adult channels ("Regular &amp; free").
     /// </summary>
     Both = 0,
 
     /// <summary>
-    /// Provider channels only.
+    /// Provider channels only, without adult channels ("Regular").
     /// </summary>
     RegularOnly = 1,
 
     /// <summary>
-    /// Free channels only.
+    /// Free channels only ("Free"). The default.
     /// </summary>
     FreeOnly = 2,
 }
