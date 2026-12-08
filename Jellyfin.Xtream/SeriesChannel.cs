@@ -160,9 +160,7 @@ public class SeriesChannel(ILogger<SeriesChannel> logger) : IChannel, IDisableMe
     /// but the host in the URL may be wrong. External CDN URLs (tmdb, hotstar, etc.)
     /// are left unchanged.
     /// </summary>
-    /// <param name="url">The image URL from the provider.</param>
-    /// <returns>The URL to use, or null when empty.</returns>
-    internal static string? RewriteImageUrl(string? url)
+    private static string? RewriteImageUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
         {
@@ -271,8 +269,7 @@ public class SeriesChannel(ILogger<SeriesChannel> logger) : IChannel, IDisableMe
                 DateCreated = episode.Added,
                 DateModified = StreamService.MediaSourceSchemaDate,
                 Id = StreamService.ToGuid(StreamService.EpisodePrefix, 0, 0, episode.EpisodeId).ToString(),
-                // Fall back to the series cover also when the provider sends an empty movie_image.
-                ImageUrl = RewriteImageUrl(string.IsNullOrWhiteSpace(episode.Info?.MovieImage) ? series.Info.Cover : episode.Info.MovieImage),
+                ImageUrl = RewriteImageUrl(episode.Info?.MovieImage ?? series.Info.Cover),
                 IndexNumber = episode.EpisodeNum > 0 ? episode.EpisodeNum : null,
                 IsLiveStream = false,
                 MediaSources = sources,

@@ -11,7 +11,32 @@ export default function (view) {
     const visible = view.querySelector("#Visible");
     const restrictedCategories = view.querySelector("#RestrictedCategories");
     const restrictedTag = view.querySelector("#RestrictedTag");
+    const tagsContainer = view.querySelector('#PluginTags');
+    const renderTags = (restricted) => {
+      tagsContainer.innerHTML = '';
+      [restricted || 'xtream-restricted', 'xtream-regular', 'xtream-free'].forEach((tag) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.textContent = tag;
+        chip.title = 'Copy';
+        Object.assign(chip.style, {
+          margin: '0.3em 0.4em 0 0', padding: '0.2em 0.6em', background: '#292929', color: 'inherit',
+          border: '1px solid #444', borderRadius: '1em', cursor: 'pointer', font: 'inherit',
+        });
+        chip.onclick = () => {
+          const done = () => Dashboard.alert(`Copied ${tag}`);
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(tag).then(done, () => window.prompt('Copy the tag:', tag));
+          } else {
+            window.prompt('Copy the tag:', tag);
+          }
+        };
+        tagsContainer.appendChild(chip);
+      });
+    };
+    renderTags('');
     getConfig.then((config) => {
+      renderTags(config.RestrictedTag);
       visible.checked = config.IsCatchupVisible;
       restrictedCategories.value = config.RestrictedLiveTvCategories ?? '';
       restrictedTag.value = config.RestrictedTag ?? '';

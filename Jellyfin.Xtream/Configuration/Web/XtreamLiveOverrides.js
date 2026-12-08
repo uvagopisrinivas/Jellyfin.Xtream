@@ -83,7 +83,13 @@ export default function (view) {
       };
       const byNumber = (a, b) => (numberOf(a) - numberOf(b)) || byName(a, b);
       headers.forEach((header) => {
-        header.querySelector('.sort-arrow').textContent = '';
+        // Look like the plain "Logo" header next to them; inline so a cached stylesheet cannot override it.
+        Object.assign(header.style, {
+          background: 'none', border: 'none', borderStyle: 'none', color: 'inherit', font: 'inherit',
+          fontWeight: 'bold', cursor: 'pointer', padding: '0', boxShadow: 'none',
+        });
+        header.title = 'Sort';
+        header.querySelector('.sort-arrow').textContent = '\u2195';
         header.onclick = () => {
           const key = header.dataset.sort;
           ascending = sortKey === key ? !ascending : true;
@@ -94,7 +100,7 @@ export default function (view) {
           }
           sorted.forEach((r) => table.appendChild(r.row));
           headers.forEach((h) => {
-            h.querySelector('.sort-arrow').textContent = h === header ? (ascending ? '\u25B2' : '\u25BC') : '';
+            h.querySelector('.sort-arrow').textContent = h === header ? (ascending ? '\u25B2' : '\u25BC') : '\u2195';
           });
         };
       });
