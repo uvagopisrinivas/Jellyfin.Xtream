@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.50.0",
+        "changelog": "VOD durations are kept on listing and missing ones are fetched. New scheduled task Xtream: fill missing VOD metadata (daily 03:00).",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.50/Jellyfin.Xtream-v0.9.50.zip",
+        "checksum": "093c3fad291b6fd6c37f18849d239bdf",
+        "timestamp": "2026-12-11T13:56:48Z"
+      },
+      {
         "version": "0.9.49.0",
         "changelog": "New users get their Live TV tags immediately. Two-way sync: changing tags in Parental Control updates Channel access. Channel access table scrolls after 5 users; shorter page text.",
         "targetAbi": "10.11.0.0",
