@@ -24,6 +24,8 @@ using Jellyfin.Xtream.Client.Models;
 using Jellyfin.Xtream.Providers;
 using Jellyfin.Xtream.Service;
 using MediaBrowser.Controller.Channels;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Channels;
 using MediaBrowser.Model.Dto;
@@ -36,8 +38,14 @@ namespace Jellyfin.Xtream;
 /// The Xtream Codes API channel.
 /// </summary>
 /// <param name="logger">Instance of the <see cref="ILogger"/> interface.</param>
-public class VodChannel(ILogger<VodChannel> logger) : IChannel, IDisableMediaSourceDisplay, IRequiresMediaInfoCallback
+/// <param name="libraryManager">Instance of the <see cref="ILibraryManager"/> interface.</param>
+public class VodChannel(ILogger<VodChannel> logger, ILibraryManager libraryManager) : IChannel, IDisableMediaSourceDisplay, IRequiresMediaInfoCallback
 {
+    /// <summary>
+    /// The most get_vod_info calls one category listing makes to fill in missing durations.
+    /// </summary>
+    private const int MaxRunTimeFetches = 50;
+
     /// <inheritdoc />
     public string? Name => "Xtream Video On-Demand";
 
@@ -118,7 +126,7 @@ public class VodChannel(ILogger<VodChannel> logger) : IChannel, IDisableMediaSou
         }
     }
 
-    private static ChannelItemInfo CreateChannelItemInfo(StreamInfo stream)
+    private static ChannelItemInfo CreateChannelItemInfo(StreamInfo stream, long? runTimeTicks)
     {
         ParsedName parsedName = StreamService.ParseName(stream.Name);
 
@@ -138,6 +146,7 @@ public class VodChannel(ILogger<VodChannel> logger) : IChannel, IDisableMediaSou
                 StreamType.Vod,
                 stream.StreamId,
                 stream.ContainerExtension,
+                durationSecs: runTimeTicks is long t ? (int)(t / TimeSpan.TicksPerSecond) : null,
                 name: stream.Name)
         ];
 
@@ -153,6 +162,8 @@ public class VodChannel(ILogger<VodChannel> logger) : IChannel, IDisableMediaSou
             IsLiveStream = false,
             MediaSources = sources,
             MediaType = ChannelMediaType.Video,
+            // Jellyfin copies this to the movie on every listing, so it must not be left empty.
+            RunTimeTicks = runTimeTicks,
             Name = parsedName.Title,
             Tags = new List<string>(parsedName.Tags),
             Type = ChannelItemType.Media,
@@ -208,14 +219,14 @@ public class VodChannel(ILogger<VodChannel> logger) : IChannel, IDisableMediaSou
 
     private async Task<ChannelItemResult> GetStreams(int categoryId, CancellationToken cancellationToken)
     {
-        IEnumerable<StreamInfo> streams = await Plugin.Instance.StreamService.GetVodStreams(categoryId, cancellationToken).ConfigureAwait(false);
+        List<StreamInfo> streams = (await Plugin.Instance.StreamService.GetVodStreams(categoryId, cancellationToken).ConfigureAwait(false)).ToList();
+        Dictionary<int, long?> runtimes = await GetRunTimesAsync(streams, cancellationToken).ConfigureAwait(false);
         List<ChannelItemInfo> items = [];
-
         foreach (var stream in streams)
         {
             try
             {
-                items.Add(CreateChannelItemInfo(stream));
+                items.Add(CreateChannelItemInfo(stream, runtimes.GetValueOrDefault(stream.StreamId)));
             }
             catch (Exception ex)
             {
@@ -228,6 +239,77 @@ public class VodChannel(ILogger<VodChannel> logger) : IChannel, IDisableMediaSou
             Items = items,
             TotalRecordCount = items.Count
         };
+    }
+
+    /// <summary>
+    /// Durations for a category's movies. The movie list has none, and Jellyfin copies the listed duration to the
+    /// movie on every listing, so without this a known duration would be wiped. Movies that already have a duration
+    /// in Jellyfin keep it (no provider call); the rest are fetched with get_vod_info, newest first, a few at a time
+    /// and at most <see cref="MaxRunTimeFetches"/> per listing (later listings fetch the rest).
+    /// </summary>
+    private async Task<Dictionary<int, long?>> GetRunTimesAsync(List<StreamInfo> streams, CancellationToken cancellationToken)
+    {
+        Dictionary<int, long?> result = [];
+        List<StreamInfo> missing = [];
+        foreach (StreamInfo stream in streams)
+        {
+            long? known = null;
+            try
+            {
+                // Same id Jellyfin's channel manager uses for channel movies.
+                string idToHash = $"{StreamService.StreamPrefix}{stream.StreamId}" + Name + "16";
+                Guid itemId = libraryManager.GetNewItemId(idToHash, typeof(Movie));
+                known = libraryManager.GetItemById(itemId)?.RunTimeTicks;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogDebug(ex, "Could not look up VOD {StreamId}", stream.StreamId);
+            }
+
+            if (known is > 0)
+            {
+                result[stream.StreamId] = known;
+            }
+            else
+            {
+                missing.Add(stream);
+            }
+        }
+
+        using SemaphoreSlim gate = new(4, 4);
+        IEnumerable<Task> fetches = missing
+            .OrderByDescending(s => long.TryParse(s.Added, CultureInfo.InvariantCulture, out long added) ? added : 0)
+            .Take(MaxRunTimeFetches)
+            .Select(async stream =>
+            {
+                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    VodStreamInfo info = await Plugin.Instance.StreamService.GetCachedVodInfoAsync(stream.StreamId, cancellationToken).ConfigureAwait(false);
+                    if (info.Info?.DurationSecs is int secs && secs > 0)
+                    {
+                        lock (result)
+                        {
+                            result[stream.StreamId] = secs * TimeSpan.TicksPerSecond;
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogDebug(ex, "Could not load duration for VOD {StreamId}", stream.StreamId);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            });
+        await Task.WhenAll(fetches).ConfigureAwait(false);
+        if (missing.Count > 0)
+        {
+            logger.LogInformation("VOD durations: {Fetched} of {Missing} missing fetched ({Total} movies)", Math.Min(missing.Count, MaxRunTimeFetches), missing.Count, streams.Count);
+        }
+
+        return result;
     }
 
     /// <inheritdoc />

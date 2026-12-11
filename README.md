@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.49"
+VERSION="0.9.50"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.50** - VOD durations: opening a category keeps durations Jellyfin already has (they were wiped on every listing) and fetches missing ones from `get_vod_info` (4 at a time, newest first, at most 50 per listing). New scheduled task "Xtream: fill missing VOD metadata" (daily 03:00) queues a metadata refresh for Xtream movies missing a rating or duration, two per second.
 - **v0.9.49** - New users get their Live TV tags (Free by default: `xtream-regular` and `xtream-restricted` blocked) immediately when they are created, instead of about 30 seconds later, so Parental Control shows them right away. A second run 30 seconds later remains as a safety net. Channel access table scrolls after 5 users; shorter page text. Copyright line for Uva Gopi Srinivas Kondisetty added to all source files; README names him as author and maintainer. Two-way sync: changing a user's tags in Users > Parental Control now updates their Channel access setting straight away (no tags = All, `xtream-restricted` = Regular & free, + `xtream-regular` = Free, + `xtream-free` = Regular); other combinations leave the setting unchanged and are restored at the next apply.
 - **v0.9.48** - Channel access dropdown: All (provider, free and adult channels), Regular & free, Free, Regular. Default for every user, administrators included, is Free. Only All allows adult channels: the plugin now keeps the adult restriction tag (`xtream-restricted`) on every user not set to All, and removes it from users set to All (removing the tag by hand no longer sticks; use the dropdown). "All" is stored as Regular & free plus an adult flag, so older plugin versions can still read the settings. The Channel access table and dropdowns are styled inside the page, so an old cached stylesheet no longer leaves browser-default controls.
 - **v0.9.47** - Reverted the v0.9.46 episode image changes: episodes again use their own still, else the series cover, as Primary only, and the Thumb/Backdrop image provider is removed (Thumb and Backdrop images already saved by v0.9.46 stay until deleted or replaced by a refresh). TV overrides: sort headers now match the page style and show a sort icon on load. Live TV page lists the plugin's tags with copy buttons, for adding them in Parental Control.
