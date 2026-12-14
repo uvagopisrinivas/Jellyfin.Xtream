@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.52.0",
+        "changelog": "Reverted VOD bitrate reporting. Free channel direct play kept.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.52/Jellyfin.Xtream-v0.9.52.zip",
+        "checksum": "ffff20940a4e27bea709bf98cdf79a6a",
+        "timestamp": "2026-12-14T20:00:15Z"
+      },
+      {
         "version": "0.9.51.0",
         "changelog": "VOD and episodes report the provider bitrate. Option to play free channels directly on the device.",
         "targetAbi": "10.11.0.0",
