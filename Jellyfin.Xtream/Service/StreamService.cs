@@ -868,27 +868,4 @@ public partial class StreamService(IXtreamClient xtreamClient)
 
     [GeneratedRegex(@"\[([^\]]+)\]|\|([^\|]+)\|")]
     private static partial Regex TagRegex();
-
-    /// <summary>
-    /// Sets the real bitrate from the provider (kbps), so Jellyfin only transcodes when the stream is above the
-    /// user's limit instead of guessing from the resolution.
-    /// </summary>
-    /// <param name="source">The media source.</param>
-    /// <param name="kbps">The provider bitrate in kbps; 0 or less leaves the source unchanged.</param>
-    public static void ApplyBitrate(MediaSourceInfo source, int kbps)
-    {
-        if (source is null || kbps <= 0)
-        {
-            return;
-        }
-
-        int bps = kbps * 1000;
-        source.Bitrate = bps;
-        MediaStream? video = source.MediaStreams?.FirstOrDefault(m => m.Type == MediaStreamType.Video);
-        if (video is not null)
-        {
-            int audio = source.MediaStreams!.Where(m => m.Type == MediaStreamType.Audio).Select(m => m.BitRate ?? 0).FirstOrDefault();
-            video.BitRate = Math.Max(bps - audio, bps / 2);
-        }
-    }
 }

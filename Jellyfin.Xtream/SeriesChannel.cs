@@ -257,7 +257,6 @@ public class SeriesChannel(ILogger<SeriesChannel> logger) : IChannel, IDisableMe
                     audioInfo: episode.Info?.Audio,
                     name: name)
             ];
-            StreamService.ApplyBitrate(sources[0], episode.Info?.Bitrate ?? 0);
 
             long? runTimeTicks = null;
             if (episode.Info?.DurationSecs != null && episode.Info.DurationSecs > 0)
