@@ -108,7 +108,7 @@ If you're running Jellyfin in Docker, follow these steps to deploy the plugin:
 
 ```bash
 #!/bin/bash
-VERSION="0.9.52"
+VERSION="0.9.53"
 PLUGIN_DIR="/srv/nvme-appdata/configs/jellyfin/config/plugins/Jellyfin.Xtream_5d774c35-8567-46d3-a950-9bb8227a0c5d"
 
 cd /tmp
@@ -376,6 +376,7 @@ docker start jellyfin
 
 ## Version History
 
+- **v0.9.53** - Reverted free channel direct play from v0.9.51/v0.9.52 (caused live stream issues).
 - **v0.9.52** - Reverted VOD/episode bitrate reporting from v0.9.51 (caused playback errors); free-channel direct play is kept.
 - **v0.9.51** - VOD and series episodes report the provider bitrate, so Jellyfin only transcodes when a stream is above the user limit. New Live TV option (on by default): play free channels directly on the device for faster switching.
 - **v0.9.50** - VOD durations: opening a category keeps durations Jellyfin already has (they were wiped on every listing) and fetches missing ones from `get_vod_info` (4 at a time, newest first, at most 50 per listing). New scheduled task "Xtream: fill missing VOD metadata" (daily 03:00) queues a metadata refresh for Xtream movies missing a rating or duration, two per second.

@@ -38,7 +38,6 @@ export default function (view) {
     getConfig.then((config) => {
       renderTags(config.RestrictedTag);
       visible.checked = config.IsCatchupVisible;
-      view.querySelector('#FreeDirectPlay').checked = config.FreeChannelsDirectPlay !== false;
       restrictedCategories.value = config.RestrictedLiveTvCategories ?? '';
       restrictedTag.value = config.RestrictedTag ?? '';
     });
@@ -205,7 +204,6 @@ export default function (view) {
         Dashboard.showLoadingMsg();
         ApiClient.getPluginConfiguration(pluginId).then((config) => {
           config.IsCatchupVisible = visible.checked;
-          config.FreeChannelsDirectPlay = view.querySelector('#FreeDirectPlay').checked;
           config.RestrictedLiveTvCategories = restrictedCategories.value;
           config.RestrictedTag = restrictedTag.value;
           // "All" is stored as Both + AllowAdult, which older plugin versions can still read.
