@@ -52,6 +52,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool IsCatchupVisible { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether apps that can play free channels directly (e.g. the TV app) connect
+    /// to the channel themselves instead of through the server. Faster channel switching.
+    /// </summary>
+    public bool FreeChannelsDirectPlay { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether the Series channel is visible.
     /// </summary>
     public bool IsSeriesVisible { get; set; }

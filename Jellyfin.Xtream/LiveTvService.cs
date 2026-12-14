@@ -196,7 +196,7 @@ public class LiveTvService(IServerApplicationHost appHost, IHttpClientFactory ht
             RequiresClosing = true,
 
             // A playlist URL cannot be handed to the client directly; FFmpeg remuxes or transcodes it.
-            SupportsDirectPlay = false,
+            SupportsDirectPlay = Plugin.Instance.Configuration.FreeChannelsDirectPlay,
             SupportsDirectStream = true,
             SupportsTranscoding = true,
             SupportsProbing = true,

@@ -329,6 +329,7 @@ public class VodChannel(ILogger<VodChannel> logger, ILibraryManager libraryManag
 
         // Fetch detailed VOD info (duration, codecs) at play time
         int? durationSecs = null;
+        int bitrateKbps = 0;
         VideoInfo? videoInfo = null;
         AudioInfo? audioInfo = null;
         string? extension = null;
@@ -340,6 +341,7 @@ public class VodChannel(ILogger<VodChannel> logger, ILibraryManager libraryManag
             if (vodInfo.Info != null)
             {
                 durationSecs = vodInfo.Info.DurationSecs;
+                bitrateKbps = vodInfo.Info.Bitrate;
                 videoInfo = vodInfo.Info.Video;
                 audioInfo = vodInfo.Info.Audio;
             }
@@ -364,6 +366,7 @@ public class VodChannel(ILogger<VodChannel> logger, ILibraryManager libraryManag
             audioInfo: audioInfo,
             name: name);
 
+        StreamService.ApplyBitrate(mediaSource, bitrateKbps);
         return new[] { mediaSource };
     }
 
