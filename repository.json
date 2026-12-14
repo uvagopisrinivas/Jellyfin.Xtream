@@ -8,6 +8,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "0.9.51.0",
+        "changelog": "VOD and episodes report the provider bitrate. Option to play free channels directly on the device.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/uvagopisrinivas/Jellyfin.Xtream/releases/download/v0.9.51/Jellyfin.Xtream-v0.9.51.zip",
+        "checksum": "8a269e021687b8a1d0f0ea87e085c195",
+        "timestamp": "2026-12-14T15:03:09Z"
+      },
+      {
         "version": "0.9.50.0",
         "changelog": "VOD durations are kept on listing and missing ones are fetched. New scheduled task Xtream: fill missing VOD metadata (daily 03:00).",
         "targetAbi": "10.11.0.0",
